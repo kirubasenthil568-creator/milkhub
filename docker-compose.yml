@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: milkhub_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-milk_hub}
+      MYSQL_USER: ${DB_USER:-milkhub_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: milkhub_app
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      FLASK_DEBUG: "False"
+      AUTO_MIGRATE: "true"
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-milkhub_user}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-milk_hub}
+      DB_SSL_DISABLED: "True"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - profile_uploads:/app/backend/static/uploads/profiles
+
+volumes:
+  mysql_data:
+  profile_uploads:

@@ -1,0 +1,14 @@
+flask
+flask-cors
+pandas
+openpyxl
+twilio
+reportlab
+mysql-connector-python
+python-dotenv
+gunicorn
+waitress
+requests
+Flask-Limiter
+cryptography
+Pillow

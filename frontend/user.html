@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Farmer Dashboard — Milk Hub ERP</title>
+  <script>
+    if (!localStorage.getItem("user_id")) {
+      window.location.replace("index.html");
+    }
+    window.addEventListener("pageshow", function () {
+      if (!localStorage.getItem("user_id")) {
+        window.location.replace("index.html");
+      }
+    });
+  </script>
+  <meta name="description" content="Milk Hub ERP - User Dashboard for viewing milk and feed records" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+  <div class="page auto-style-142d31">
+    <div class="card auto-style-83842c">
+
+      <!-- ===== ERP HEADER ===== -->
+      <div class="header">
+        <button type="button" class="btn-sidebar-toggle" onclick="toggleSidebar()" title="Open menu" aria-label="Open menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <div class="header-brand">
+          <div class="header-brand-title"><i class="fa-solid fa-droplet auto-style-d70f0b"></i> &nbsp;Milk Hub ERP</div>
+          <div class="header-brand-subtitle">Milk Collection Management System</div>
+        </div>
+
+        <div class="header-right">
+          <div class="header-user-info">
+            <span class="header-user-name">
+              <span id="userBadge">User</span>
+              <span class="auto-style-0ec730"> | <span id="userAuthorBadge">Author</span></span>
+            </span>
+            <span class="header-center-badge" id="userMilkCenterBadge">Milk Centre</span>
+          </div>
+          <div class="farmer-notif-wrap" id="farmerNotifWrap">
+            <button id="farmerNotifBellBtn" type="button" class="farmer-notif-btn" onclick="toggleFarmerNotifDropdown()" title="Notifications" aria-label="Notifications" aria-expanded="false" aria-controls="farmerNotifDropdown">
+              <i class="fa-solid fa-bell"></i>
+              <span id="farmerNotifBadge" class="farmer-notif-badge pb-is-hidden">0</span>
+            </button>
+            <div id="farmerNotifDropdown" class="farmer-notif-dropdown pb-is-hidden" role="region" aria-label="Notifications panel">
+              <div class="farmer-notif-head">
+                <span><i class="fa-solid fa-bell"></i> Notifications</span>
+                <button type="button" class="farmer-notif-mark-all" onclick="markAllFarmerNotifsRead()">Mark all read</button>
+              </div>
+              <div id="farmerNotifList" class="farmer-notif-list">
+                <div class="farmer-notif-empty">Loading notifications...</div>
+              </div>
+            </div>
+          </div>
+          <button id="userLogoutBtn" type="button" onclick="logout()" title="Logout">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
+        </div>
+      </div>
+
+      <div class="dashboard">
+
+        <!-- ===== SIDEBAR ===== -->
+        <div class="sidebar">
+          <div class="sidebar-header">
+            <span class="sidebar-logo"><i class="fa-solid fa-droplet auto-style-0de2aa"></i> Menu</span>
+            <button class="close-sidebar-btn" type="button" onclick="toggleSidebar()" title="Close menu" aria-label="Close menu">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <nav class="sidebar-nav" aria-label="Farmer portal navigation">
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('homeSection')">
+              <i class="fa-solid fa-house"></i> Home
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('milkSection')">
+              <i class="fa-solid fa-droplet"></i> Milk Records
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('feedSection')">
+              <i class="fa-solid fa-wheat-awn"></i> Feed Details
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('reportSection')">
+              <i class="fa-solid fa-chart-bar"></i> Report
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('userDisputesSection'); loadUserDisputes();">
+              <i class="fa-solid fa-triangle-exclamation"></i> Disputes
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('aiInsightsSection'); loadFarmerInsights();">
+              <i class="fa-solid fa-brain icon-ai"></i> AI Insights
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('passbookSection'); loadFarmerPassbook(); if (typeof loadFarmerCashAdvances === 'function') loadFarmerCashAdvances();">
+              <i class="fa-solid fa-book icon-passbook"></i> Digital Passbook
+            </span>
+            <span class="sidebar-nav-item" role="button" tabindex="0" onclick="showUserSection('userAnimalsSection'); loadFarmerAnimals();">
+              <i class="fa-solid fa-cow"></i> Animal Profiles
+            </span>
+          </nav>
+
+          <div class="settings-btn-container">
+            <button class="settings-icon-btn" onclick="showUserSection('userSettings')" title="Settings">
+              <i class="fa-solid fa-gear"></i> Settings
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== CONTENT AREA ===== -->
+        <div class="content">
+
+          <!-- HOME SECTION -->
+          <div id="homeSection" class="section active">
+
+            <!-- Top info row -->
+            <div class="auto-style-427730">
+              <h3 class="auto-style-46dcee"><i class="fa-solid fa-house auto-style-0de2aa"></i> Overview</h3>
+              <div class="auto-style-08a0ed">
+                <div id="currentDate" class="auto-style-bd8d8a"></div>
+                <div id="currentTime" class="auto-style-ef4fec"></div>
+                <div id="homeUserMilkCenterName" class="auto-style-693a54"></div>
+              </div>
+            </div>
+
+            <div class="home-overview-grid auto-style-7002f9">
+              <!-- My Profile card -->
+              <div class="overview-card auto-style-25ef71">
+                <h4><i class="fa-solid fa-user"></i> My Profile</h4>
+                <div class="auto-style-6841c5">
+                  <img id="home_u_profile_img" class="profile-pic auto-style-35e902"
+                    src="static/default_avatar.png" alt="Profile Photo" onerror="this.onerror=null; this.src='static/default_avatar.png';">
+                  <div>
+                    <h5 id="home_p_user_name" class="auto-style-05ec06">Loading...</h5>
+                    <p class="auto-style-601c1f">
+                      <i class="fa-solid fa-id-badge auto-style-0de2aa"></i> ID: <span id="home_p_user_id"></span>
+                    </p>
+                    <p class="auto-style-2e41dd">
+                      <i class="fa-solid fa-phone auto-style-82531c"></i> <span id="home_p_phone"></span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TODAY'S MILK COLLECTION -->
+            <div class="erp-card auto-style-7002f9">
+              <div class="erp-card-title"><i class="fa-solid fa-droplet auto-style-cf36fb"></i> Today's Milk Collection</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr class="auto-style-ec4d95">
+                      <th>Shift</th>
+                      <th>Type</th>
+                      <th>Quantity (L)</th>
+                      <th>FAT (%)</th>
+                      <th>SNF (%)</th>
+                      <th>Rate (₹/L)</th>
+                      <th>Total Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="todayMilkTable">
+                    <tr><td colspan="7">No records for today.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- TODAY'S FEED DETAILS -->
+            <div class="erp-card">
+              <div class="erp-card-title"><i class="fa-solid fa-wheat-awn auto-style-0de2aa"></i> Today's Feed Details</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr class="auto-style-ec4d95">
+                      <th>Feed Type</th>
+                      <th>Quantity (Bags)</th>
+                      <th>Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="todayFeedTable">
+                    <tr><td colspan="3">No purchases today.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- MILK SECTION -->
+          <div id="milkSection" class="section">
+            <div class="erp-card">
+              <div class="erp-card-title"><i class="fa-solid fa-droplet"></i> Milk Records</div>
+              <div class="searchbar">
+                <input type="text" id="milkSearch" placeholder="Search by date or shift..." onkeyup="searchMilk()">
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>User ID</th>
+                      <th>Name</th>
+                      <th>Date</th>
+                      <th>Shift</th>
+                      <th>Type</th>
+                      <th>Quantity</th>
+                      <th>FAT</th>
+                      <th>SNF</th>
+                      <th>Quality</th>
+                      <th>Per Litre</th>
+                      <th>Total Amount</th>
+                      <th>Settlement</th>
+                      <th>Payment Ref (UTR)</th>
+                      <th>Actions & History</th>
+                    </tr>
+                  </thead>
+                  <tbody id="milkTable">
+                    <tr><td colspan="14">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- FEED SECTION -->
+          <div id="feedSection" class="section">
+            <!-- FEED ORDER REQUEST PANEL (FARMER SELF-SERVICE) -->
+            <div class="erp-card auto-style-c8903a">
+              <div class="auto-style-1ea8a9">
+                <div class="erp-card-title auto-style-a2d48c">
+                  <i class="fa-solid fa-cart-plus auto-style-2692b5"></i> Request Cattle Feed / Place Order
+                </div>
+                <span class="badge auto-style-27e36b">
+                  Center Inventory Direct Order
+                </span>
+              </div>
+              <p class="auto-style-6e4f9f">
+                Order feed sacks directly from your milk collection center. The center will verify stock availability and approve your request.
+              </p>
+              <div class="auto-style-5d44b7">
+                <div>
+                  <label for="farmerOrderFeedType" class="auto-style-7a2c87">
+                    Select Feed Option *
+                  </label>
+                  <select id="farmerOrderFeedType" class="input-field auto-style-8588e4" title="Select Feed Option" aria-label="Select Feed Option" onchange="onFarmerFeedSelectChange()">
+                    <option value="">-- Choose Feed --</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="auto-style-7a2c87">
+                    Quantity (Bags) *
+                  </label>
+                  <input type="number" id="farmerOrderFeedQty" class="input-field auto-style-8588e4" placeholder="Number of bags (e.g. 2)" min="1" step="1" oninput="onFarmerFeedQtyChange()" />
+                </div>
+                <div>
+                  <label class="auto-style-7a2c87">
+                    Total Amount (₹)
+                  </label>
+                  <input type="number" id="farmerOrderFeedAmt" class="input-field auto-style-8588e4" placeholder="Calculated automatically or enter manually" min="0" step="0.01" />
+                </div>
+              </div>
+              <div class="auto-style-157a9c">
+                <label class="auto-style-7a2c87">
+                  Delivery / Collection Note (Optional)
+                </label>
+                <input type="text" id="farmerOrderFeedNote" class="input-field auto-style-8588e4" placeholder="e.g. Will collect during morning delivery shift" maxlength="255" />
+              </div>
+              <div class="auto-style-1ea8a9">
+                <div id="feedStockInfoHint" class="auto-style-49bff4"></div>
+                <button type="button" class="btn-success auto-style-53ebce" onclick="submitFarmerFeedOrder()">
+                  <i class="fa-solid fa-paper-plane"></i> Submit Feed Order
+                </button>
+              </div>
+
+              <!-- Pending / Recent Feed Orders List -->
+              <div class="auto-style-3efd19">
+                <div class="auto-style-d40380">
+                  <h5 class="auto-style-d9d93f">
+                    <i class="fa-solid fa-clock-rotate-left"></i> My Recent Feed Orders
+                  </h5>
+                  <button type="button" class="btn-outline auto-style-ecfed6" onclick="loadFarmerFeedOrders()">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                  </button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr class="auto-style-22d94b">
+                        <th>Date</th>
+                        <th>Feed Type</th>
+                        <th>Bags</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Center Note</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="farmerFeedOrdersTableBody">
+                      <tr><td colspan="7" class="auto-style-77e600">Loading orders...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- PURCHASED FEED DETAILS -->
+            <div class="erp-card">
+              <div class="erp-card-title"><i class="fa-solid fa-wheat-awn"></i> Approved & Received Feed History</div>
+              <div class="searchbar">
+                <input type="text" id="feedSearch" placeholder="Search by date or feed type..." onkeyup="searchFeed()">
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>User ID</th>
+                      <th>User Name</th>
+                      <th>Date</th>
+                      <th>Feed Type</th>
+                      <th>Quantity</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="feedTable">
+                    <tr><td colspan="6">No records</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- COMBINED REPORT SECTION -->
+          <div id="reportSection" class="section">
+            <div class="erp-card">
+              <div class="erp-card-title"><i class="fa-solid fa-chart-bar"></i> Report</div>
+              <div class="auto-style-7f5771">
+                <div>
+                  <label class="auto-style-69f164">
+                    <i class="fa-solid fa-calendar-days"></i> From Date
+                  </label>
+                  <input type="date" id="fromDate" title="Fromdate" class="auto-style-9384ee">
+                </div>
+                <div>
+                  <label class="auto-style-69f164">
+                    <i class="fa-solid fa-calendar-days"></i> To Date
+                  </label>
+                  <input type="date" id="toDate" title="Todate" class="auto-style-9384ee">
+                </div>
+              </div>
+              <div class="auto-style-781735">
+                <button onclick="loadWeeklyReport()" title="Input Field"><i class="fa-solid fa-droplet"></i> Milk Report</button>
+                <button onclick="loadWeeklyFeedReport()" class="btn-outline" title="Input Field"><i class="fa-solid fa-wheat-awn"></i> Feed Report</button>
+              </div>
+            </div>
+
+            <!-- Milk Report Table -->
+            <div id="userMilkReportContainer" class="auto-style-93b8ea">
+              <div class="erp-card">
+                <div class="erp-card-title"><i class="fa-solid fa-droplet"></i> Milk Data</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th><th>Quantity (L)</th><th>Total Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="weeklyTable">
+                      <tr><td colspan="3">Select dates</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="auto-style-22a4f3">
+                  <span class="auto-style-b39265">
+                    <i class="fa-solid fa-droplet"></i> Total Milk: <span id="totalMilk" class="auto-style-0de2aa">0</span> L
+                  </span>
+                  <span class="auto-style-b39265">
+                    <i class="fa-solid fa-indian-rupee-sign"></i> Total Amount: <span id="totalAmount" class="auto-style-82531c">0</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Feed Report Table -->
+            <div id="userFeedReportContainer" class="auto-style-93b8ea">
+              <div class="erp-card">
+                <div class="erp-card-title"><i class="fa-solid fa-wheat-awn"></i> Feed Data</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th><th>Quantity</th><th>Total Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="weeklyFeedTable">
+                      <tr><td colspan="3">Select dates</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="auto-style-22a4f3">
+                  <span class="auto-style-b39265">
+                    <i class="fa-solid fa-wheat-awn"></i> Total Feed Qty: <span id="totalFeedQty" class="auto-style-0de2aa">0</span>
+                  </span>
+                  <span class="auto-style-b39265">
+                    <i class="fa-solid fa-indian-rupee-sign"></i> Total Feed Amount: <span id="totalFeedAmt" class="auto-style-82531c">0</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- USER SETTINGS -->
+          <div id="userSettings" class="section">
+            <div class="erp-card">
+              <div class="erp-card-title"><i class="fa-solid fa-gear"></i> Settings</div>
+
+              <div class="auto-style-17576b">
+                <!-- User Details -->
+                <div class="auto-style-50734e">
+                  <h4><i class="fa-solid fa-user auto-style-0de2aa"></i> User Details</h4>
+                  <div class="auto-style-2d9fcc">
+                    <div class="profile-pic-container" onclick="document.getElementById('userPhotoInput').click()" title="Change Profile Photo">
+                      <img id="u_profile_img" class="profile-pic"
+                        src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path><circle cx='12' cy='7' r='4'></circle></svg>"
+                        alt="Profile Photo">
+                      <div class="profile-overlay">Upload</div>
+                    </div>
+                    <input type="file" id="userPhotoInput" accept="image/*" onchange="uploadUserPhoto()"  title="Userphotoinput"  class="auto-style-93b8ea" />
+                  </div>
+                  <p><b>User ID:</b> <span id="p_user_id"></span></p>
+                  <p class="auto-style-d79ce2"><b>Name:</b> <span id="p_user_name"></span></p>
+                  <p class="auto-style-d79ce2"><b>Phone:</b> <span id="p_phone"></span></p>
+                  <p class="auto-style-d79ce2"><b>Aadhar No:</b> <span id="p_aadhar"></span></p>
+                  <p class="auto-style-d79ce2"><b>Bank Account:</b> <span id="p_bank_account"></span></p>
+                  <p class="auto-style-d79ce2"><b>IFSC Code:</b> <span id="p_ifsc"></span></p>
+                  <p class="auto-style-d79ce2"><b>Bank Name:</b> <span id="p_bank_name"></span></p>
+                  <br>
+                  <button onclick="logout()" class="btn-danger" title="Input Field">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                  </button>
+                </div>
+
+                <!-- Author Details -->
+                <div class="auto-style-50734e">
+                  <h4><i class="fa-solid fa-user-tie auto-style-0de2aa"></i> Author Details</h4>
+                  <p><b>Name:</b> <span id="a_name"></span></p>
+                  <p class="auto-style-d79ce2"><b>Email:</b> <span id="a_email"></span></p>
+                  <p class="auto-style-d79ce2">
+                    <b>Phone:</b>
+                    <a id="a_phone_link" href="#" title="A phone link" class="auto-style-cf36fb">
+                      <span id="a_phone"></span>
+                    </a>
+                  </p>
+                  <p class="auto-style-d79ce2">
+                    <i class="fa-solid fa-envelope auto-style-0de2aa"></i>
+                    <a id="a_email_link" href="#" title="A email link" class="auto-style-cf36fb">Send Email</a>
+                  </p>
+                </div>
+              </div>
+
+              <hr />
+
+              <!-- Request Update -->
+              <h4><i class="fa-solid fa-pen-to-square auto-style-0de2aa"></i> Request Update / Action</h4>
+              <div class="auto-style-e0f35d">
+                <div>
+                  <label class="auto-style-69f164">Request Type</label>
+                  <select id="updateField" onchange="handleUpdateFieldChange()" title="Updatefield" class="auto-style-03b754">
+                    <option value="user_name">Update Registered Name</option>
+                    <option value="phone">Update Phone Number</option>
+                    <option value="bank_account_no">Update Bank Account Number</option>
+                    <option value="ifsc_code">Update Bank IFSC Code</option>
+                    <option value="bank_name">Update Bank Name</option>
+                    <option value="aadhar_no">Update Aadhar Number</option>
+                    <option value="card_reissue">RFID / QR Card Reissue</option>
+                    <option value="cash_advance">Request Cash Advance (₹)</option>
+                    <option value="feed_advance">Request Cattle Feed (Bags)</option>
+                  </select>
+                </div>
+                <div class="auto-style-237274">
+                  <label class="auto-style-69f164">New Value / Reason / Quantity</label>
+                  <input id="newValue" placeholder="Enter new value" class="auto-style-028512">
+                  <select id="reissueReasonSelect" title="Reissuereasonselect" class="auto-style-e3d33d">
+                    <option value="Lost">Lost Card</option>
+                    <option value="Damaged">Damaged Tag</option>
+                    <option value="Stolen">Stolen Card</option>
+                  </select>
+                </div>
+                <button onclick="sendSelfServiceRequest()" class="btn-warning" title="Input Field">
+                  <i class="fa-solid fa-paper-plane"></i> Send Request
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DISPUTES SECTION -->
+          <div id="userDisputesSection" class="section">
+            <div class="erp-card">
+              <div class="disputes-header-bar">
+                <div>
+                  <div class="erp-card-title dispute-title-no-margin"><i class="fa-solid fa-triangle-exclamation icon-alert-danger"></i> My Disputes & Inquiries</div>
+                  <p class="dispute-subheading-text">
+                    Official digital record of complaints filed against milk collection slips. Check administrator verification & resolution notes here.
+                  </p>
+                </div>
+                <div class="dispute-actions-group">
+                  <button type="button" class="btn-primary btn-dispute-raise" onclick="openFarmerDirectDisputeModal()">
+                    <i class="fa-solid fa-circle-plus"></i> Raise Dispute Complaint
+                  </button>
+                  <button type="button" class="btn-outline btn-dispute-refresh" onclick="loadUserDisputes()" title="Refresh Disputes">
+                    <i class="fa-solid fa-rotate-right"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dispute Status Filter Tabs -->
+              <div class="dispute-filter-tabs-bar">
+                <button type="button" class="btn-primary btn-filter-tab" id="btnUserFilterAll" onclick="filterUserDisputes('all')">All (<span id="userCountAll">0</span>)</button>
+                <button type="button" class="btn-outline btn-filter-tab btn-filter-open" id="btnUserFilterOpen" onclick="filterUserDisputes('open')">Pending Admin (<span id="userCountOpen">0</span>)</button>
+                <button type="button" class="btn-outline btn-filter-tab btn-filter-resolved" id="btnUserFilterResolved" onclick="filterUserDisputes('resolved')">Resolved (<span id="userCountResolved">0</span>)</button>
+              </div>
+
+              <div class="table-wrap">
+                <table class="amcu-table data-table" width="100%" cellspacing="0">
+                  <thead>
+                    <tr class="auto-style-ec4d95">
+                      <th>Raised Date</th>
+                      <th>Milk Entry Date/Shift</th>
+                      <th>Quantity / Amount</th>
+                      <th>My Complaint Query</th>
+                      <th>Status</th>
+                      <th>Resolution & Admin Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="userDisputesTbody">
+                    <!-- Dynamically populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- AUDIT TRAIL MODAL -->
+          <div id="auditTrailModal" class="modal auto-style-8784d9">
+            <div class="modal-content erp-card auto-style-1bb069">
+              <span onclick="closeAuditTrailModal()" class="auto-style-432b50">&times;</span>
+              <h3 class="auto-style-e0dc64"><i class="fa-solid fa-clock-rotate-left"></i> Edit History (Audit Trail)</h3>
+              <div id="userAuditHistoryBox" class="auto-style-fc38ef">
+                <!-- Audit records -->
+              </div>
+            </div>
+          </div>
+
+          <!-- RAISE DISPUTE MODAL -->
+          <div id="raiseDisputeModal" class="modal auto-style-8784d9">
+            <div class="modal-content erp-card auto-style-1bb069 modal-dispute-dialog">
+              <span onclick="closeRaiseDisputeModal()" class="auto-style-432b50">&times;</span>
+              <h3 class="auto-style-e0dc64 modal-dispute-title">
+                <i class="fa-solid fa-triangle-exclamation"></i> Raise Milk Record Dispute
+              </h3>
+              <form id="raiseDisputeForm" onsubmit="submitDispute(event)">
+                <!-- Milk Entry Selection -->
+                <div id="disputeRecordSelectContainer" class="dispute-field-group">
+                  <label class="auto-style-87c417 dispute-label" for="disputeRecordIdSelect">Select Disputed Milk Entry:</label>
+                  <select id="disputeRecordIdSelect" name="record_id" title="Select Disputed Milk Entry" onchange="onDisputeRecordSelectChange()" class="dispute-select-box">
+                    <option value="">-- Choose a recent milk collection entry --</option>
+                  </select>
+                </div>
+
+                <div id="disputeRecordStaticInfo" class="dispute-static-box">
+                  <!-- Static info shown when opened from table row -->
+                </div>
+
+                <input type="hidden" id="disputeRecordId" title="Disputerecordid">
+                
+                <div class="auto-style-157a9c dispute-field-group">
+                  <label class="auto-style-87c417">Specify Discrepancy / Complaint details:</label>
+                  <textarea id="disputeQueryText" required placeholder="e.g. My receipt shows 6.5 Liters and 4.3% FAT, but system recorded 5.5 Liters and 3.8% FAT." class="auto-style-f30227 dispute-textarea"></textarea>
+                </div>
+                
+                <div class="dispute-modal-actions">
+                  <button type="button" class="btn-outline" onclick="closeRaiseDisputeModal()">Cancel</button>
+                  <button type="submit" title="Submit Dispute" class="auto-style-b5f1a6 btn-dispute-submit">
+                    <i class="fa-solid fa-paper-plane"></i> Submit Complaint
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- AI INSIGHTS SECTION (FARMER PHASE 1) -->
+          <div id="aiInsightsSection" class="section">
+            <div class="section-header">
+              <h2 class="section-title"><i class="fa-solid fa-brain icon-ai"></i> Farmer AI Insights</h2>
+              <button class="btn-primary" onclick="loadFarmerInsights()"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+            </div>
+            
+            <div id="aiInsightsLoading" class="ai-loading-box">
+              <i class="fa-solid fa-spinner fa-spin fa-2x icon-ai"></i>
+              <p class="ai-loading-desc">Analyzing your historical data with AI...</p>
+            </div>
+
+            <div id="aiInsightsContent" class="ai-content-box">
+              <!-- Stats Row -->
+              <div class="ai-stats-row">
+                <div class="card ai-stat-card-green">
+                  <div class="ai-stat-label-green">30-Day Avg FAT</div>
+                  <div id="aiAvgFat" class="ai-stat-val-green">--%</div>
+                </div>
+                <div class="card ai-stat-card-blue">
+                  <div class="ai-stat-label-blue">30-Day Avg Qty</div>
+                  <div id="aiAvgQty" class="ai-stat-val-blue">--L</div>
+                </div>
+                <div class="card ai-stat-card-purple">
+                  <div class="ai-stat-label-purple">30-Day Earnings</div>
+                  <div id="aiEarnings" class="ai-stat-val-purple">₹--</div>
+                </div>
+              </div>
+
+              <!-- AI Advisory Card -->
+              <div class="card ai-advisory-card">
+                <h3 class="ai-advisory-title"><i class="fa-solid fa-stethoscope"></i> Quality Trend Advisory</h3>
+                <p id="aiAdvisoryText" class="ai-advisory-body">Loading...</p>
+              </div>
+
+              <!-- AI Earnings Insight Card -->
+              <div class="card ai-potential-card">
+                <h3 class="ai-potential-title"><i class="fa-solid fa-money-bill-trend-up"></i> Earnings Potential</h3>
+                <p id="aiInsightText" class="ai-potential-body">Loading...</p>
+              </div>
+
+              <!-- SLAB-GAP INDICATOR CARD -->
+              <div class="card slab-gap-card" id="slabGapCard">
+                <div class="slab-gap-header">
+                  <h3 class="slab-gap-title">
+                    <i class="fa-solid fa-arrow-trend-up icon-slab-accent"></i> Next Slab-Gap Opportunity
+                  </h3>
+                  <span id="slabGapEstimateBadge" class="slab-gap-badge">
+                    Estimate
+                  </span>
+                </div>
+                <div id="slabGapHeadline" class="slab-gap-headline">
+                  Calculating gap...
+                </div>
+                <p id="slabGapDescription" class="slab-gap-desc">
+                  Simulating small increases to help you unlock the next pricing tier.
+                </p>
+                <div id="slabGapDetailsRow" class="slab-gap-details-row">
+                  <span>Current: <strong>₹<span id="sgCurrentRate">0.00</span>/L</strong></span>
+                  <span>Avg FAT: <strong><span id="sgAvgFat">0.0</span>%</strong></span>
+                  <span>Avg SNF: <strong><span id="sgAvgSnf">0.0</span>%</strong></span>
+                  <span>Daily Litres: <strong><span id="sgDailyLitres">0.0</span> L</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DIGITAL PASSBOOK SECTION -->
+          <div id="passbookSection" class="section">
+            <div class="section-header passbook-header-wrap">
+              <h2 class="section-title"><i class="fa-solid fa-book icon-passbook"></i> Digital Passbook & Ledger</h2>
+              <div class="passbook-actions-wrap pb-header-actions">
+                <div class="passbook-month-group">
+                  <label for="passbookFromDate" class="passbook-month-label"><i class="fa-regular fa-calendar"></i> From:</label>
+                  <input type="date" id="passbookFromDate" class="input-field passbook-month-input" onchange="loadFarmerPassbook()" title="Start date" aria-label="Start date">
+                </div>
+                <div class="passbook-month-group">
+                  <label for="passbookToDate" class="passbook-month-label"><i class="fa-regular fa-calendar"></i> To:</label>
+                  <input type="date" id="passbookToDate" class="input-field passbook-month-input" onchange="loadFarmerPassbook()" title="End date" aria-label="End date">
+                </div>
+                <button type="button" class="btn-primary passbook-refresh-btn" onclick="refreshActivePassbookTab()"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                <button type="button" class="btn-success passbook-pdf-btn passbook-btn-green" onclick="openCertificateModal()" title="Generate official supply certificate with verification QR code"><i class="fa-solid fa-certificate"></i> Supply Certificate</button>
+              </div>
+            </div>
+
+            <!-- 4 Sub-Tabs Bar -->
+            <div class="pb-subtabs-bar" role="tablist" aria-label="Digital Passbook views">
+              <button type="button" id="pbTabBtnPassbook" class="pb-subtab-btn active" role="tab" aria-selected="true" onclick="switchPassbookSubTab('passbook')">
+                <i class="fa-solid fa-book"></i> Passbook
+              </button>
+              <button type="button" id="pbTabBtnPayments" class="pb-subtab-btn" role="tab" aria-selected="false" onclick="switchPassbookSubTab('payments')">
+                <i class="fa-solid fa-clock-rotate-left"></i> Payment History
+              </button>
+              <button type="button" id="pbTabBtnAdvance" class="pb-subtab-btn" role="tab" aria-selected="false" onclick="switchPassbookSubTab('advance')">
+                <i class="fa-solid fa-hand-holding-dollar"></i> Cash Advance
+              </button>
+              <button type="button" id="pbTabBtnAdvHistory" class="pb-subtab-btn" role="tab" aria-selected="false" onclick="switchPassbookSubTab('advanceHistory')">
+                <i class="fa-solid fa-list-check"></i> Advance History
+              </button>
+            </div>
+
+            <!-- MODAL: GENERATE VERIFIABLE SUPPLY CERTIFICATE -->
+            <div id="certificateModal" class="modal cert-modal-backdrop">
+              <div class="modal-content erp-card cert-modal-card">
+                <span onclick="closeCertificateModal()" class="cert-modal-close">&times;</span>
+                <h3 class="cert-modal-heading">
+                  <i class="fa-solid fa-certificate cert-modal-icon"></i> Generate Supply Certificate
+                </h3>
+                <p class="cert-modal-description">
+                  Issue an official tamper-evident milk revenue certificate for banks and lending institutions. Includes a secure QR code for instant online authenticity verification.
+                </p>
+                <div class="cert-dates-wrapper">
+                  <div>
+                    <label for="certFromDate" class="cert-date-label">Audit Period From:</label>
+                    <input type="date" id="certFromDate" class="input-field cert-date-input" title="Audit Period From" aria-label="Audit Period From">
+                  </div>
+                  <div>
+                    <label for="certToDate" class="cert-date-label">Audit Period To:</label>
+                    <input type="date" id="certToDate" class="input-field cert-date-input" title="Audit Period To" aria-label="Audit Period To">
+                  </div>
+                </div>
+                <div id="certResultBox" class="cert-result-box">
+                  Certificate issued! <strong id="certResultCode"></strong><br/>
+                  <a id="certDownloadLink" href="#" target="_blank" class="cert-download-link">
+                    <i class="fa-solid fa-download"></i> Download Verified PDF
+                  </a>
+                </div>
+                <div class="cert-modal-actions">
+                  <button type="button" class="btn-outline" onclick="closeCertificateModal()">Cancel</button>
+                  <button type="button" id="btnIssueCert" class="btn-success" onclick="submitGenerateCertificate()"><i class="fa-solid fa-check"></i> Issue & Download</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 1: PASSBOOK (DEFAULT) -->
+            <div id="pbSubTabPassbook" class="pb-subtab-panel" role="tabpanel" aria-labelledby="pbTabBtnPassbook">
+              <div id="pbPassbookErrorBanner" class="pb-alert-box pb-alert-error pb-is-hidden" role="alert"></div>
+
+              <!-- Summary KPI Strip -->
+              <div class="passbook-kpi-grid pb-kpi-responsive">
+                <div class="card pb-kpi-card-slate">
+                  <div class="pb-kpi-label-slate">Opening Balance</div>
+                  <div id="pbOpeningBal" class="pb-kpi-val-slate">₹0.00</div>
+                </div>
+                <div class="card pb-kpi-card-green">
+                  <div class="pb-kpi-label-green">Milk Credits</div>
+                  <div id="pbTotalCredits" class="pb-kpi-val-green">₹0.00</div>
+                </div>
+                <div class="card pb-kpi-card-red">
+                  <div class="pb-kpi-label-red">Total Debits</div>
+                  <div id="pbTotalDebits" class="pb-kpi-val-red">₹0.00</div>
+                </div>
+                <div id="pbClosingCard" class="card pb-kpi-card-blue">
+                  <div id="pbClosingLabel" class="pb-kpi-label-blue">Closing Balance</div>
+                  <div id="pbClosingBal" class="pb-kpi-val-blue">₹0.00</div>
+                </div>
+              </div>
+
+              <!-- Latest Payment Card + Bank Details Card -->
+              <div class="pb-top-cards-grid">
+                <!-- Latest Payment Card -->
+                <div class="card pb-latest-card">
+                  <div class="pb-card-head">
+                    <span class="pb-card-head-title">
+                      <i class="fa-solid fa-money-check-dollar pb-icon-green"></i> Latest Payment
+                    </span>
+                    <button type="button" id="pbLatestReceiptBtn" class="btn-outline pb-receipt-btn pb-is-hidden" onclick="downloadLatestPayoutReceipt()">
+                      <i class="fa-solid fa-download"></i> Download Receipt
+                    </button>
+                  </div>
+                  <div id="pbLatestPaymentBody" class="pb-latest-body">
+                    <div class="pb-state-text"><i class="fa-solid fa-spinner fa-spin"></i> Loading latest payment...</div>
+                  </div>
+                </div>
+
+                <!-- Registered Bank Account Card -->
+                <div class="card pb-bank-only-card">
+                  <div class="pb-card-head">
+                    <span class="pb-card-head-title">
+                      <i class="fa-solid fa-building-columns pb-bank-icon"></i> Registered Bank Account
+                    </span>
+                    <button type="button" onclick="showUserSection('userSettings')" class="pb-bank-edit-btn">
+                      Edit
+                    </button>
+                  </div>
+                  <div class="pb-bank-info-text">
+                    <div>Bank: <strong id="pbBankName" class="pb-val-dark">Loading...</strong></div>
+                    <div>A/C Number: <strong id="pbAccountNo" class="pb-val-dark pb-font-mono">--</strong></div>
+                    <div>IFSC Code: <strong id="pbIfscCode" class="pb-val-dark pb-font-mono">--</strong></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Passbook Ledger Table -->
+              <div class="card pb-table-card pb-table-scroll">
+                <table class="table pb-table pb-table-min">
+                  <thead>
+                    <tr class="pb-th-row">
+                      <th class="pb-th">Date</th>
+                      <th class="pb-th">Description</th>
+                      <th class="pb-th-credit">Credit (₹)</th>
+                      <th class="pb-th-debit">Debit (₹)</th>
+                      <th class="pb-th-balance">Balance (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="passbookTableBody">
+                    <tr>
+                      <td colspan="5" class="pb-loading-cell">Loading passbook records...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 2: PAYMENT HISTORY -->
+            <div id="pbSubTabPayments" class="pb-subtab-panel pb-is-hidden" role="tabpanel" aria-labelledby="pbTabBtnPayments">
+              <div id="pbPaymentsErrorBanner" class="pb-alert-box pb-alert-error pb-is-hidden" role="alert"></div>
+              <div class="card pb-table-card pb-table-scroll">
+                <div class="pb-panel-header">
+                  <h4 class="pb-panel-title"><i class="fa-solid fa-clock-rotate-left pb-icon-blue"></i> Payment History</h4>
+                  <button type="button" class="btn-outline pb-mini-btn" onclick="loadFarmerPayments()">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                  </button>
+                </div>
+                <table class="table pb-table pb-table-min-wide">
+                  <thead>
+                    <tr class="pb-th-row">
+                      <th class="pb-th">Paid Date</th>
+                      <th class="pb-th">Billing Cycle</th>
+                      <th class="pb-th pb-num">Milk Amount</th>
+                      <th class="pb-th pb-num">Deductions</th>
+                      <th class="pb-th pb-num">Net Paid</th>
+                      <th class="pb-th">UTR</th>
+                      <th class="pb-th">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="farmerPaymentsTableBody">
+                    <tr><td colspan="7" class="pb-loading-cell">Loading payment history...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 3: CASH ADVANCE -->
+            <div id="pbSubTabAdvance" class="pb-subtab-panel pb-is-hidden" role="tabpanel" aria-labelledby="pbTabBtnAdvance">
+              <div class="card pb-advance-card">
+                <h3 class="pb-panel-title pb-adv-heading">
+                  <i class="fa-solid fa-hand-holding-dollar pb-icon-amber"></i> Request Cash Advance
+                </h3>
+                <p class="pb-adv-desc">
+                  Request a cash advance against your last 15 days of milk earnings, minus any currently open advances.
+                </p>
+
+                <div id="advEligibilityError" class="pb-alert-box pb-alert-error pb-is-hidden" role="alert"></div>
+
+                <!-- Eligibility Summary -->
+                <div class="pb-elig-grid">
+                  <div class="pb-elig-item">
+                    <span class="pb-elig-label">15-Day Milk Earnings</span>
+                    <strong id="pbAdv15dEarnings" class="pb-elig-val">Loading...</strong>
+                  </div>
+                  <div class="pb-elig-item">
+                    <span class="pb-elig-label">Center Advance Cap</span>
+                    <strong id="pbAdvCapPercent" class="pb-elig-val">--</strong>
+                  </div>
+                  <div class="pb-elig-item">
+                    <span class="pb-elig-label">Open Advances</span>
+                    <strong id="pbAdvOpenBalance" class="pb-elig-val pb-text-red">--</strong>
+                  </div>
+                  <div class="pb-elig-item pb-elig-item-highlight">
+                    <span class="pb-elig-label">Eligible Limit</span>
+                    <strong id="pbAdvEligibleLimit" class="pb-elig-val pb-text-blue">Loading...</strong>
+                  </div>
+                </div>
+
+                <div id="pbAdvFormFeedback" class="pb-alert-box pb-is-hidden" role="status"></div>
+
+                <form id="pbCashAdvanceForm" class="pb-adv-form" onsubmit="submitCashAdvanceRequest(event); return false;">
+                  <div class="pb-adv-field">
+                    <label for="advRequestAmount" class="pb-adv-label">Advance Amount (₹) *</label>
+                    <input type="number" id="advRequestAmount" class="input-field pb-adv-input" placeholder="Enter amount" min="0.01" step="0.01" required />
+                  </div>
+                  <div class="pb-adv-field">
+                    <label for="advRequestNote" class="pb-adv-label">Reason (Optional)</label>
+                    <input type="text" id="advRequestNote" class="input-field pb-adv-input" placeholder="e.g. Cattle feed or medical expense" maxlength="255" />
+                  </div>
+                  <div class="pb-adv-actions">
+                    <button type="submit" id="btnSubmitAdvance" class="btn-primary pb-adv-submit-btn">
+                      <i class="fa-solid fa-paper-plane"></i> Submit Request
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- SUB-TAB 4: ADVANCE HISTORY -->
+            <div id="pbSubTabAdvanceHistory" class="pb-subtab-panel pb-is-hidden" role="tabpanel" aria-labelledby="pbTabBtnAdvHistory">
+              <div id="pbAdvHistoryErrorBanner" class="pb-alert-box pb-alert-error pb-is-hidden" role="alert"></div>
+              <div class="card pb-table-card pb-table-scroll">
+                <div class="pb-panel-header">
+                  <h4 class="pb-panel-title"><i class="fa-solid fa-list-check pb-icon-amber"></i> Advance History</h4>
+                  <button id="btnRefreshFarmerAdvances" type="button" class="btn-outline pb-mini-btn" onclick="loadFarmerCashAdvances()">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                  </button>
+                </div>
+                <table class="table pb-table pb-table-min-wide">
+                  <thead>
+                    <tr class="pb-th-row">
+                      <th class="pb-th">Request Date</th>
+                      <th class="pb-th pb-num">Requested Amount</th>
+                      <th class="pb-th pb-num">Approved Amount</th>
+                      <th class="pb-th">Status</th>
+                      <th class="pb-th pb-num">Amount Recovered</th>
+                      <th class="pb-th pb-num">Balance Due</th>
+                      <th class="pb-th">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="farmerAdvanceHistoryTableBody">
+                    <tr><td colspan="7" class="pb-loading-cell">Loading advance history...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================ -->
+          <!-- 5. ANIMAL PROFILES SECTION (MEMBER / FARMER) -->
+          <!-- ============================================================ -->
+          <div id="userAnimalsSection" class="section">
+            <div class="erp-card">
+              <div class="animals-header-bar">
+                <div>
+                  <h2 class="erp-card-title"><i class="fa-solid fa-cow"></i> My Cattle & Animal Profiles</h2>
+                  <p class="animals-sub-text">Track your milking cows & buffalos, calving dates, and lactation stages.</p>
+                </div>
+                <div class="animals-filter-actions">
+                  <select id="userAnimalStatusFilter" class="input-field animals-filter-select" onchange="loadFarmerAnimals()" title="Filter by Status">
+                    <option value="">All Statuses</option>
+                    <option value="MILKING">Milking</option>
+                    <option value="DRY">Dry</option>
+                    <option value="PREGNANT">Pregnant</option>
+                    <option value="SOLD">Sold</option>
+                    <option value="DEAD">Dead</option>
+                  </select>
+                  <select id="userAnimalSpeciesFilter" class="input-field animals-filter-select" onchange="loadFarmerAnimals()" title="Filter by Species">
+                    <option value="">All Species</option>
+                    <option value="COW">Cow</option>
+                    <option value="BUFFALO">Buffalo</option>
+                  </select>
+                  <button type="button" class="btn-primary animals-add-btn" onclick="openFarmerAnimalModal()">
+                    <i class="fa-solid fa-plus"></i> Add Cattle
+                  </button>
+                </div>
+              </div>
+
+              <!-- Animal Cards Grid -->
+              <div id="userAnimalsGrid" class="animal-grid">
+                <div class="animals-loading-card">
+                  <i class="fa-solid fa-spinner fa-spin"></i> Loading your animal profiles...
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ANIMAL ADD / EDIT MODAL (FARMER) -->
+          <div id="userAnimalModal" class="cert-modal-backdrop">
+            <div class="cert-modal-card">
+              <span class="cert-modal-close" onclick="closeFarmerAnimalModal()">&times;</span>
+              <h3 id="userAnimalModalTitle" class="cert-modal-heading">
+                <i class="fa-solid fa-cow cert-modal-icon"></i> Register Animal Profile
+              </h3>
+              <p class="cert-modal-description">Record tag number, species, breed, and calving date.</p>
+
+              <form id="userAnimalForm" onsubmit="submitFarmerAnimalForm(event)">
+                <input type="hidden" id="userAnimalEditId" value="" />
+
+                <div class="animal-modal-form-grid">
+                  <div>
+                    <label for="userAnimalTagNo" class="auto-style-42b06a">Tag / Ear No. *</label>
+                    <input type="text" id="userAnimalTagNo" class="input-field auto-style-8588e4" required placeholder="e.g. COW-101" maxlength="30" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalName" class="auto-style-42b06a">Animal Name / Pet Name</label>
+                    <input type="text" id="userAnimalName" class="input-field auto-style-8588e4" placeholder="e.g. Lakshmi / Ganga" maxlength="50" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalSpecies" class="auto-style-42b06a">Species *</label>
+                    <select id="userAnimalSpecies" class="input-field auto-style-8588e4" required>
+                      <option value="COW">COW</option>
+                      <option value="BUFFALO">BUFFALO</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="userAnimalBreed" class="auto-style-42b06a">Breed</label>
+                    <input type="text" id="userAnimalBreed" class="input-field auto-style-8588e4" placeholder="e.g. Jersey, HF, Murrah" maxlength="50" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalDob" class="auto-style-42b06a">Date of Birth</label>
+                    <input type="date" id="userAnimalDob" class="input-field auto-style-8588e4" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalLactation" class="auto-style-42b06a">Lactation No.</label>
+                    <input type="number" id="userAnimalLactation" class="input-field auto-style-8588e4" min="1" max="25" value="1" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalCalvingDate" class="auto-style-42b06a">Last Calving Date</label>
+                    <input type="date" id="userAnimalCalvingDate" class="input-field auto-style-8588e4" />
+                  </div>
+
+                  <div>
+                    <label for="userAnimalStatus" class="auto-style-42b06a">Current Status *</label>
+                    <select id="userAnimalStatus" class="input-field auto-style-8588e4" required>
+                      <option value="MILKING">MILKING</option>
+                      <option value="DRY">DRY</option>
+                      <option value="PREGNANT">PREGNANT</option>
+                      <option value="SOLD">SOLD</option>
+                      <option value="DEAD">DEAD</option>
+                    </select>
+                  </div>
+
+                  <div class="animal-form-full">
+                    <label for="userAnimalNotes" class="auto-style-42b06a">Notes / Health Status</label>
+                    <input type="text" id="userAnimalNotes" class="input-field auto-style-8588e4" placeholder="Deworming, artificial insemination, or milk notes" maxlength="255" />
+                  </div>
+                </div>
+
+                <div class="cert-modal-actions">
+                  <button type="button" class="btn-outline" onclick="closeFarmerAnimalModal()">Cancel</button>
+                  <button type="submit" id="btnUserAnimalSubmit" class="btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i> Save Animal
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+        </div><!-- content -->
+      </div><!-- dashboard -->
+    </div><!-- card -->
+  </div><!-- page -->
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const uid = localStorage.getItem("user_id");
+      if (!uid) {
+        window.location.replace("index.html");
+        return;
+      }
+
+      document.querySelectorAll(".sidebar-nav-item").forEach((el) => {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            el.click();
+          }
+        });
+      });
+
+      fetch(`${API}/get_user_profile/${uid}`)
+          .then(res => res.json())
+          .then(u => {
+            if (u.user_name) {
+              document.getElementById("userBadge").innerText = u.user_name;
+              localStorage.setItem("user_name", u.user_name);
+            } else {
+              document.getElementById("userBadge").innerText = "User";
+            }
+          })
+          .catch(() => {
+            document.getElementById("userBadge").innerText = localStorage.getItem("user_name") || "User";
+          });
+
+        fetch(`${API}/get_author_for_user/${uid}`)
+          .then(res => res.json())
+          .then(res => {
+            if (res.success && res.data) {
+              document.getElementById("userAuthorBadge").innerText = res.data.author_name || "Author";
+              document.getElementById("userMilkCenterBadge").innerText = res.data.milk_center_name || "Milk Centre";
+              const mcName = document.getElementById("homeUserMilkCenterName");
+              if (mcName) mcName.innerText = res.data.milk_center_name || "Milk Centre";
+            }
+          })
+          .catch(err => console.error("Could not load author details"));
+
+      function updateClock() {
+        const now = new Date();
+        document.getElementById("currentDate").innerText = now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+        document.getElementById("currentTime").innerText = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      showUserSection('homeSection');
+    });
+  </script>
+</body>
+
+</html>
