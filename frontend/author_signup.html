@@ -3,34 +3,142 @@
 
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Author Signup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Create Centre Account — Milk Hub ERP</title>
+  <meta name="description" content="Register a new milk collection centre administrator on Milk Hub ERP" />
+  <meta name="theme-color" content="#174A3A" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
 
-<body>
-  <div class="page">
-    <div class="card small">
-      <h2 class="login-title">Author Signup</h2>
+<body class="mh-auth-body">
+  <div class="mh-auth-shell">
 
-      <div class="form-block">
-        <input id="author_name" type="text" placeholder="Author Name" />
-        <input id="milk_center_name" type="text" placeholder="Milk Centre Name" />
-        <input id="email" type="email" placeholder="Email" />
-        <input id="phone" type="text" placeholder="Phone" />
-        <input id="password" type="password" placeholder="Password" />
+    <aside class="mh-auth-visual" aria-label="Milk Hub branding">
+      <img src="assets/auth_dairy_hero.jpg" alt="Healthy dairy cow in sunlit green pasture" class="mh-auth-visual-img" />
+      <div class="mh-auth-visual-scrim" aria-hidden="true"></div>
 
-        <button onclick="authorSignup()">Signup</button>
+      <div class="mh-auth-visual-top">
+        <div class="mh-auth-logo">
+          <span class="mh-auth-logo-mark"><i class="fa-solid fa-droplet"></i></span>
+          <span class="mh-auth-logo-text">Milk Hub ERP</span>
+        </div>
       </div>
 
-      <p class="helper">
-        Already have an account?
-        <a href="index.html">Login</a>
-      </p>
-    </div>
+      <div class="mh-auth-visual-bottom">
+        <h2 class="mh-auth-hero-title">Set up your milk collection centre in minutes.</h2>
+        <p class="mh-auth-hero-copy">
+          Manage farmer members, morning and evening shifts, rate charts, cattle feed sales and payouts with complete accuracy.
+        </p>
+        <div class="mh-auth-trust-row">
+          <span><i class="fa-solid fa-building-columns"></i> Transparent Ledger</span>
+          <span><i class="fa-solid fa-users"></i> Member Portal Included</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="mh-auth-form-pane">
+      <div class="mh-auth-form-box">
+        <h1 class="mh-auth-heading">Author Signup</h1>
+        <p class="mh-auth-sub">Register your milk collection centre administrator account.</p>
+
+        <form id="signupForm" onsubmit="event.preventDefault(); authorSignup();">
+          <div class="mh-field-group">
+            <label for="author_name" class="mh-field-label">Full Name</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-user mh-input-icon" aria-hidden="true"></i>
+              <input id="author_name" class="no-right-icon" type="text" placeholder="e.g. Ramesh Kumar" required />
+            </div>
+          </div>
+
+          <div class="mh-field-group">
+            <label for="milk_center_name" class="mh-field-label">Milk Centre Name</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-store mh-input-icon" aria-hidden="true"></i>
+              <input id="milk_center_name" class="no-right-icon" type="text" placeholder="e.g. Green Valley Milk Centre" required />
+            </div>
+          </div>
+
+          <div class="mh-field-group">
+            <label for="email" class="mh-field-label">Email Address</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-envelope mh-input-icon" aria-hidden="true"></i>
+              <input id="email" class="no-right-icon" type="email" placeholder="operator@centre.com" autocomplete="email" required />
+            </div>
+          </div>
+
+          <div class="mh-field-group">
+            <label for="phone" class="mh-field-label">Phone Number</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-phone mh-input-icon" aria-hidden="true"></i>
+              <input id="phone" class="no-right-icon" type="tel" placeholder="10-digit mobile number" autocomplete="tel" required />
+            </div>
+          </div>
+
+          <div class="mh-field-group">
+            <label for="password" class="mh-field-label">Password</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-lock mh-input-icon" aria-hidden="true"></i>
+              <input id="password" type="password" placeholder="Create a strong password" autocomplete="new-password" required />
+              <button type="button" class="mh-pwd-toggle" onclick="toggleSignupPwd(this)" aria-label="Show password">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div style="margin: 12px 0 8px 0; font-size: 0.84rem; color: #334155;">
+            <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin-bottom:8px;">
+              <input type="checkbox" id="terms_accepted" required style="margin-top:3px; width:16px; height:16px; accent-color:#174A3A;" />
+              <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and acknowledge the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+            </label>
+            <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; color:#64748b; font-size:0.8rem;">
+              <input type="checkbox" id="marketing_consent" style="margin-top:2px; width:15px; height:15px; accent-color:#174A3A;" />
+              <span>(Optional) Send me product updates and announcements from Nexafo Tech Private Limited.</span>
+            </label>
+          </div>
+
+          <button type="submit" class="mh-auth-submit">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Create Account</span>
+          </button>
+        </form>
+
+        <p class="mh-auth-footer">
+          Already have an account? <a href="index.html">Sign in</a>
+        </p>
+        <p class="mh-auth-footer" style="margin-top:8px; font-size:0.76rem; color:#64748b;">
+          <a href="/terms">Terms</a> &middot;
+          <a href="/privacy">Privacy</a> &middot;
+          <a href="/cookies">Cookies</a> &middot;
+          <a href="/data-protection">Data Protection</a> &middot;
+          <a href="/refund-policy">Refunds</a> &middot;
+          <a href="/disclaimer">Disclaimer</a> &middot;
+          <a href="/grievance">Grievance</a> &middot;
+          <a href="/dpa">DPA</a>
+        </p>
+      </div>
+    </main>
+
   </div>
 
   <script src="script.js"></script>
+  <script>
+    function toggleSignupPwd(btn) {
+      const inp = document.getElementById("password");
+      if (!inp) return;
+      const hidden = inp.type === "password";
+      inp.type = hidden ? "text" : "password";
+      btn.setAttribute("aria-label", hidden ? "Hide password" : "Show password");
+      btn.innerHTML = hidden ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+    }
+  </script>
 </body>
 
 </html>

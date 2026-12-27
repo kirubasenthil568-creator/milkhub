@@ -16,11 +16,16 @@
     });
   </script>
   <meta name="description" content="Milk Hub ERP - User Dashboard for viewing milk and feed records" />
+  <meta name="theme-color" content="#174A3A" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
 
 <body>
@@ -42,6 +47,11 @@
         </div>
 
         <div class="header-right">
+          <span class="mh-topbar-chip mh-topbar-date" id="mhTopbarDate">Loading...</span>
+          <span class="mh-topbar-chip mh-topbar-shift" id="mhTopbarShift">
+            <span class="mh-shift-dot" aria-hidden="true"></span>
+            <span id="mhTopbarShiftText">Shift</span>
+          </span>
           <div class="header-user-info">
             <span class="header-user-name">
               <span id="userBadge">User</span>
@@ -75,7 +85,16 @@
         <!-- ===== SIDEBAR ===== -->
         <div class="sidebar">
           <div class="sidebar-header">
-            <span class="sidebar-logo"><i class="fa-solid fa-droplet auto-style-0de2aa"></i> Menu</span>
+            <a href="javascript:void(0)" onclick="showUserSection('homeSection')" class="mh-brand-link" aria-label="Milk Hub ERP Home">
+              <span class="mh-brand-mark"><i class="fa-solid fa-droplet"></i></span>
+              <span class="mh-brand-text">
+                <span class="mh-brand-name">Milk Hub ERP</span>
+                <span class="mh-brand-role">Farmer Portal</span>
+              </span>
+            </a>
+            <button type="button" class="mh-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse sidebar" aria-label="Collapse sidebar">
+              <i class="fa-solid fa-angles-left"></i>
+            </button>
             <button class="close-sidebar-btn" type="button" onclick="toggleSidebar()" title="Close menu" aria-label="Close menu">
               <i class="fa-solid fa-xmark"></i>
             </button>
@@ -110,7 +129,17 @@
 
           <div class="settings-btn-container">
             <button class="settings-icon-btn" onclick="showUserSection('userSettings')" title="Settings">
-              <i class="fa-solid fa-gear"></i> Settings
+              <i class="fa-solid fa-gear"></i> <span class="mh-sidebar-footer-label">Settings</span>
+            </button>
+            <div class="mh-sidebar-user">
+              <span class="mh-sidebar-avatar" id="mhSidebarAvatar">FM</span>
+              <div class="mh-sidebar-user-meta">
+                <div class="mh-sidebar-user-name" id="mhSidebarUserName">Farmer Member</div>
+                <div class="mh-sidebar-user-sub" id="mhSidebarUserSub">Member</div>
+              </div>
+            </div>
+            <button type="button" class="mh-sidebar-logout" onclick="logout()" title="Logout">
+              <i class="fa-solid fa-right-from-bracket"></i> <span class="mh-sidebar-footer-label">Logout</span>
             </button>
           </div>
         </div>
@@ -120,76 +149,149 @@
 
           <!-- HOME SECTION -->
           <div id="homeSection" class="section active">
-
-            <!-- Top info row -->
-            <div class="auto-style-427730">
-              <h3 class="auto-style-46dcee"><i class="fa-solid fa-house auto-style-0de2aa"></i> Overview</h3>
-              <div class="auto-style-08a0ed">
-                <div id="currentDate" class="auto-style-bd8d8a"></div>
-                <div id="currentTime" class="auto-style-ef4fec"></div>
-                <div id="homeUserMilkCenterName" class="auto-style-693a54"></div>
+            <div id="mhFarmerHomeDash" class="mh-content-inner">
+              <!-- Hidden legacy clock anchors preserved -->
+              <div style="display:none;" aria-hidden="true">
+                <span id="currentDate"></span>
+                <span id="currentTime"></span>
               </div>
-            </div>
 
-            <div class="home-overview-grid auto-style-7002f9">
-              <!-- My Profile card -->
-              <div class="overview-card auto-style-25ef71">
-                <h4><i class="fa-solid fa-user"></i> My Profile</h4>
-                <div class="auto-style-6841c5">
-                  <img id="home_u_profile_img" class="profile-pic auto-style-35e902"
+              <!-- Personalized Farmer Hero -->
+              <div class="mh-farmer-hero">
+                <div class="mh-farmer-hero-left">
+                  <img id="home_u_profile_img" class="mh-farmer-avatar"
                     src="static/default_avatar.png" alt="Profile Photo" onerror="this.onerror=null; this.src='static/default_avatar.png';">
                   <div>
-                    <h5 id="home_p_user_name" class="auto-style-05ec06">Loading...</h5>
-                    <p class="auto-style-601c1f">
-                      <i class="fa-solid fa-id-badge auto-style-0de2aa"></i> ID: <span id="home_p_user_id"></span>
+                    <h1 class="mh-farmer-greet" id="mhFarmerGreetName">Welcome back</h1>
+                    <p class="mh-farmer-meta">
+                      <span id="home_p_user_name">Member</span> · ID: <strong id="home_p_user_id">—</strong> · <span id="home_p_phone">—</span>
                     </p>
-                    <p class="auto-style-2e41dd">
-                      <i class="fa-solid fa-phone auto-style-82531c"></i> <span id="home_p_phone"></span>
-                    </p>
+                    <p class="mh-farmer-meta" id="homeUserMilkCenterName">Milk Centre</p>
+                  </div>
+                </div>
+                <div class="mh-farmer-hero-actions">
+                  <button type="button" class="mh-hero-btn" onclick="showUserSection('milkSection');">
+                    <i class="fa-solid fa-droplet"></i> Milk History
+                  </button>
+                  <button type="button" class="mh-hero-btn gold" onclick="showUserSection('passbookSection'); if (typeof loadFarmerPassbook === 'function') loadFarmerPassbook();">
+                    <i class="fa-solid fa-book"></i> Open Passbook
+                  </button>
+                </div>
+              </div>
+
+              <!-- 4 Key Farmer Stats -->
+              <div class="mh-kpi-grid">
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Today's Milk</span>
+                    <span class="mh-kpi-icon"><i class="fa-solid fa-droplet"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhFarmerTodayMilk">0.00 L</div>
+                  <div class="mh-kpi-meta" id="mhFarmerTodayMeta">Checking today's pours...</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Total Supplied (30d)</span>
+                    <span class="mh-kpi-icon emerald"><i class="fa-solid fa-jug-detergent"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhFarmerTotalLitres">0.0 L</div>
+                  <div class="mh-kpi-meta" id="mhFarmerTotalMeta">Last 30 days</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Current Earnings</span>
+                    <span class="mh-kpi-icon"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhFarmerEarnings">₹0.00</div>
+                  <div class="mh-kpi-meta" id="mhFarmerEarningsMeta">30-day gross value</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Pending Payment</span>
+                    <span class="mh-kpi-icon gold"><i class="fa-solid fa-wallet"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhFarmerPending">₹0.00</div>
+                  <div class="mh-kpi-meta" id="mhFarmerPendingMeta">Awaiting settlement</div>
+                </div>
+              </div>
+
+              <!-- Morning & Evening Shift Summary -->
+              <div class="mh-farmer-shift-grid">
+                <div class="mh-shift-card is-active">
+                  <div class="mh-shift-head">
+                    <span class="mh-shift-name"><i class="fa-solid fa-sun" style="color:var(--mh-secondary);"></i> Morning Shift (AM)</span>
+                    <span class="mh-badge mh-badge-neutral" id="mhFarmerAMMeta">Today</span>
+                  </div>
+                  <div class="mh-shift-stats" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <div>
+                      <div class="mh-shift-stat-label">Quantity</div>
+                      <div class="mh-shift-value" id="mhFarmerAMQty">0.00 L</div>
+                    </div>
+                    <div>
+                      <div class="mh-shift-stat-label">Amount</div>
+                      <div class="mh-shift-value" id="mhFarmerAMAmt">₹0.00</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="mh-shift-card">
+                  <div class="mh-shift-head">
+                    <span class="mh-shift-name"><i class="fa-solid fa-moon" style="color:#9C6F17;"></i> Evening Shift (PM)</span>
+                    <span class="mh-badge mh-badge-neutral" id="mhFarmerPMMeta">Today</span>
+                  </div>
+                  <div class="mh-shift-stats" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <div>
+                      <div class="mh-shift-stat-label">Quantity</div>
+                      <div class="mh-shift-value" id="mhFarmerPMQty">0.00 L</div>
+                    </div>
+                    <div>
+                      <div class="mh-shift-stat-label">Amount</div>
+                      <div class="mh-shift-value" id="mhFarmerPMAmt">₹0.00</div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- TODAY'S MILK COLLECTION -->
-            <div class="erp-card auto-style-7002f9">
-              <div class="erp-card-title"><i class="fa-solid fa-droplet auto-style-cf36fb"></i> Today's Milk Collection</div>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr class="auto-style-ec4d95">
-                      <th>Shift</th>
-                      <th>Type</th>
-                      <th>Quantity (L)</th>
-                      <th>FAT (%)</th>
-                      <th>SNF (%)</th>
-                      <th>Rate (₹/L)</th>
-                      <th>Total Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="todayMilkTable">
-                    <tr><td colspan="7">No records for today.</td></tr>
-                  </tbody>
-                </table>
+              <!-- TODAY'S MILK COLLECTION -->
+              <div class="erp-card" style="margin-top:16px;">
+                <div class="erp-card-title"><i class="fa-solid fa-droplet"></i> Today's Milk Collection</div>
+                <div class="table-wrap mh-desktop-only-table">
+                  <table>
+                    <thead>
+                      <tr class="auto-style-ec4d95">
+                        <th>Shift</th>
+                        <th>Type</th>
+                        <th>Quantity (L)</th>
+                        <th>FAT (%)</th>
+                        <th>SNF (%)</th>
+                        <th>Rate (₹/L)</th>
+                        <th>Total Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="todayMilkTable">
+                      <tr><td colspan="7">No records for today.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div id="mhFarmerRecentCards" class="mh-mobile-records" style="margin-top:4px;"></div>
               </div>
-            </div>
 
-            <!-- TODAY'S FEED DETAILS -->
-            <div class="erp-card">
-              <div class="erp-card-title"><i class="fa-solid fa-wheat-awn auto-style-0de2aa"></i> Today's Feed Details</div>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr class="auto-style-ec4d95">
-                      <th>Feed Type</th>
-                      <th>Quantity (Bags)</th>
-                      <th>Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="todayFeedTable">
-                    <tr><td colspan="3">No purchases today.</td></tr>
-                  </tbody>
-                </table>
+              <!-- TODAY'S FEED DETAILS -->
+              <div class="erp-card">
+                <div class="erp-card-title"><i class="fa-solid fa-wheat-awn"></i> Today's Feed Details</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr class="auto-style-ec4d95">
+                        <th>Feed Type</th>
+                        <th>Quantity (Bags)</th>
+                        <th>Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="todayFeedTable">
+                      <tr><td colspan="3">No purchases today.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -201,7 +303,7 @@
               <div class="searchbar">
                 <input type="text" id="milkSearch" placeholder="Search by date or shift..." onkeyup="searchMilk()">
               </div>
-              <div class="table-wrap">
+              <div class="table-wrap mh-desktop-only-table">
                 <table>
                   <thead>
                     <tr>
@@ -226,6 +328,7 @@
                   </tbody>
                 </table>
               </div>
+              <div id="mhFarmerAllMilkCards" class="mh-mobile-records"></div>
             </div>
           </div>
 
@@ -1042,6 +1145,7 @@
   </div><!-- page -->
 
   <script src="script.js"></script>
+  <script src="ui-shell.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const uid = localStorage.getItem("user_id");

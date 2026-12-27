@@ -16,6 +16,7 @@ import xml.sax.saxutils as xml_sax
 from functools import wraps
 
 from flask import Flask, request, jsonify, send_file, send_from_directory, session
+from markupsafe import escape
 import mysql.connector
 from flask_cors import CORS
 import pandas as pd
@@ -34,6 +35,10 @@ from PIL import Image
 
 app = Flask(__name__)
 
+# Register Legal, Privacy & Compliance Blueprint (Nexafo Tech Private Limited)
+from legal_module import legal_bp, record_acceptance_in_tx, ensure_legal_tables
+app.register_blueprint(legal_bp)
+
 # Strict SECRET_KEY enforcement
 FLASK_DEBUG = os.getenv("FLASK_DEBUG", "false").lower() in ["true", "1", "yes"]
 _secret_key = os.getenv("SECRET_KEY")
@@ -48,14 +53,36 @@ if not _secret_key:
 
 app.secret_key = _secret_key
 
-# Session cookie configuration
-SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in ["true", "1", "yes"]
+# Session cookie configuration (Secure defaults to True in non-debug/production mode)
+_secure_env = os.getenv("SESSION_COOKIE_SECURE")
+SESSION_COOKIE_SECURE = (
+    (not FLASK_DEBUG)
+    if _secure_env is None
+    else (_secure_env.lower() in ["true", "1", "yes"])
+)
 app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=SESSION_COOKIE_SECURE
 )
+
+# Strict AADHAAR_ENC_KEY enforcement in production
+if not FLASK_DEBUG and not os.getenv("AADHAAR_ENC_KEY"):
+    app.logger.warning(
+        "SECURITY WARNING: AADHAAR_ENC_KEY is not set in non-debug mode. "
+        "Set AADHAAR_ENC_KEY (Fernet key) before storing Aadhaar data."
+    )
+
+def security_event(event_type, **details):
+    """Emit structured security audit log without secrets/PII values."""
+    payload = {
+        "event": event_type,
+        "ip": request.remote_addr if request else None,
+        "path": request.path if request else None,
+        **{k: v for k, v in details.items() if k.lower() not in ("password", "secret", "token", "aadhar_no", "aadhaar")}
+    }
+    app.logger.info("SECURITY_AUDIT %s", json.dumps(payload, default=str))
 
 # CORS Configuration with explicit origins (No wildcard allowed)
 cors_env = os.getenv("CORS_ORIGINS", "http://localhost:5000,http://127.0.0.1:5000,http://localhost:5500,http://127.0.0.1:5500,http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173")
@@ -64,9 +91,11 @@ ALLOWED_ORIGIN_SET = set(ALLOWED_CORS_ORIGINS)
 
 LAN_ORIGIN_REGEX = re.compile(r"^https?://(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$")
 
+_cors_origins = ALLOWED_CORS_ORIGINS + ([LAN_ORIGIN_REGEX] if FLASK_DEBUG else [])
+
 CORS(
     app,
-    origins=ALLOWED_CORS_ORIGINS + [LAN_ORIGIN_REGEX],
+    origins=_cors_origins,
     supports_credentials=True,
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-User-Id", "X-Author-Id"]
@@ -117,12 +146,34 @@ ANALYZER_VALUE_RANGES = {
     "lactose": (0.0, 10.0)
 }
 
+_REDOS_NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d+,)")
+
+try:
+    import regex as _safe_regex_lib
+except ImportError:
+    _safe_regex_lib = None
+
+def compile_analyzer_regex(pattern_str):
+    if _safe_regex_lib is not None:
+        return _safe_regex_lib.compile(pattern_str)
+    return re.compile(pattern_str)
+
+def safe_regex_search(compiled, text, timeout=0.05):
+    if _safe_regex_lib is not None:
+        try:
+            return compiled.search(text, timeout=timeout)
+        except TimeoutError:
+            return None
+    return compiled.search(text)
+
 def validate_analyzer_pattern(pattern_str):
     if not pattern_str or len(pattern_str) > 300:
         return False, "Pattern must be between 1 and 300 characters", None
+    if _REDOS_NESTED_QUANTIFIER.search(pattern_str):
+        return False, "Unsafe regex pattern rejected (nested quantifiers may cause catastrophic backtracking)", None
     try:
-        compiled = re.compile(pattern_str)
-    except re.error as e:
+        compiled = compile_analyzer_regex(pattern_str)
+    except Exception as e:
         return False, f"Invalid regex pattern: {str(e)}", None
 
     groups = set(compiled.groupindex.keys())
@@ -161,8 +212,15 @@ def get_lockout_key(credential, ip=None):
         return None
     return f"lockout:{clean_ip}:{norm}"
 
+def _get_global_lockout_key(credential):
+    if not credential:
+        return None
+    norm = "".join(ch for ch in str(credential) if ch.isalnum() or ch in "@._-").lower()
+    return f"lockout_global:{norm}" if norm else None
+
 def record_failed_login(phone, ip=None):
     key = get_lockout_key(phone, ip)
+    gkey = _get_global_lockout_key(phone)
     if not key:
         return
     now = time.time()
@@ -171,6 +229,9 @@ def record_failed_login(phone, ip=None):
             pipe = _redis_client.pipeline()
             pipe.rpush(key, str(now))
             pipe.expire(key, 900)
+            if gkey:
+                pipe.rpush(gkey, str(now))
+                pipe.expire(gkey, 900)
             pipe.execute()
             return
         except Exception as e:
@@ -178,9 +239,14 @@ def record_failed_login(phone, ip=None):
     attempts = [t for t in _failed_login_attempts.get(key, []) if now - t < 900]
     attempts.append(now)
     _failed_login_attempts[key] = attempts
+    if gkey:
+        g_attempts = [t for t in _failed_login_attempts.get(gkey, []) if now - t < 900]
+        g_attempts.append(now)
+        _failed_login_attempts[gkey] = g_attempts
 
 def is_phone_locked_out(phone, ip=None):
     key = get_lockout_key(phone, ip)
+    gkey = _get_global_lockout_key(phone)
     if not key:
         return False
     now = time.time()
@@ -188,12 +254,26 @@ def is_phone_locked_out(phone, ip=None):
         try:
             items = _redis_client.lrange(key, 0, -1)
             valid = [float(t) for t in items if now - float(t) < 900]
-            return len(valid) >= 5
+            if len(valid) >= 5:
+                return True
+            if gkey:
+                g_items = _redis_client.lrange(gkey, 0, -1)
+                g_valid = [float(t) for t in g_items if now - float(t) < 900]
+                if len(g_valid) >= 20:
+                    return True
+            return False
         except Exception as e:
             app.logger.warning("Redis is_phone_locked_out error: %s", e)
     attempts = [t for t in _failed_login_attempts.get(key, []) if now - t < 900]
     _failed_login_attempts[key] = attempts
-    return len(attempts) >= 5
+    if len(attempts) >= 5:
+        return True
+    if gkey:
+        g_attempts = [t for t in _failed_login_attempts.get(gkey, []) if now - t < 900]
+        _failed_login_attempts[gkey] = g_attempts
+        if len(g_attempts) >= 20:
+            return True
+    return False
 
 def clear_failed_logins(phone, ip=None):
     key = get_lockout_key(phone, ip)
@@ -219,7 +299,7 @@ def csrf_protect():
                 clean_origin.startswith("http://localhost:") or
                 clean_origin.startswith("http://127.0.0.1:")
             )
-            is_lan = bool(LAN_ORIGIN_REGEX.match(clean_origin))
+            is_lan = FLASK_DEBUG and bool(LAN_ORIGIN_REGEX.match(clean_origin))
             if clean_origin not in ALLOWED_ORIGIN_SET and clean_origin != req_host and not is_local_dev and not is_lan:
                 app.logger.warning("CSRF rejected origin: %s, req_host: %s", clean_origin, req_host)
                 return jsonify({"error": "Forbidden: Cross-site request rejected"}), 403
@@ -235,13 +315,14 @@ def add_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    _connect_src = "connect-src 'self' http: https: ws: wss:; " if FLASK_DEBUG else "connect-src 'self' https: wss:; "
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
         "img-src 'self' data: blob:; "
-        "connect-src 'self' http: https: ws: wss:; "
+        + _connect_src +
         "frame-ancestors 'none'; "
         "object-src 'none'; "
         "base-uri 'self';"
@@ -342,6 +423,11 @@ def validate_password_security(password, is_admin=False):
         return False, "Password is required."
     if len(password) > 128:
         return False, "Password cannot exceed 128 characters."
+    min_len = 10 if is_admin else 8
+    if len(password) < min_len:
+        return False, f"Password must be at least {min_len} characters long."
+    if password.strip().lower() in COMMON_WEAK_PASSWORDS:
+        return False, "Password is too common. Please choose a stronger password."
     return True, ""
 
 def verify_and_upgrade(cur, table, row_id_col, row_id, stored, supplied, con=None):
@@ -516,25 +602,8 @@ if os.getenv("AUTO_MIGRATE", "false").lower() in ["true", "1", "yes"]:
 # DATABASE CONNECTION
 # ==============================
 def get_db():
-    db_url = os.getenv("DATABASE_URL") or os.getenv("MYSQL_URL")
-    if db_url:
-        from urllib.parse import urlparse
-        parsed = urlparse(db_url)
-        return mysql.connector.connect(
-            host=parsed.hostname,
-            port=parsed.port or 3306,
-            user=parsed.username,
-            password=parsed.password,
-            database=parsed.path.lstrip("/"),
-            ssl_disabled=os.getenv("DB_SSL_DISABLED", "False").lower() in ["true", "1"]
-        )
-    return mysql.connector.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=int(os.getenv("DB_PORT", 3306)),
-        user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", "12345"),
-        database=os.getenv("DB_NAME", "milk_hub")
-    )
+    from db_pool import get_primary_connection
+    return get_primary_connection(flask_debug=FLASK_DEBUG or app.debug)
 
 @app.route("/")
 def home():
@@ -569,10 +638,16 @@ def health():
         db_status = "unavailable"
 
     is_healthy = (db_status == "connected")
+    try:
+        from db_pool import check_secondary_db_health
+        secondary_status = check_secondary_db_health()
+    except Exception:
+        secondary_status = "unavailable"
     return jsonify({
         "status": "healthy" if is_healthy else "degraded",
         "service": "Milk Hub Backend API",
-        "database": db_status
+        "database": db_status,
+        "secondary_database": secondary_status
     }), (200 if is_healthy else 503)
 
 
@@ -884,6 +959,13 @@ def author_signup():
     if not all([author_name, email, phone, password]):
         return jsonify(success=False, message="All fields required"), 400
 
+    if not data.get("terms_accepted"):
+        return jsonify(success=False, message="You must agree to the Terms & Conditions and acknowledge the Privacy Policy to create an account."), 400
+
+    terms_version = clean_str(data.get("terms_version") or "1.0")[:32]
+    privacy_version = clean_str(data.get("privacy_version") or "1.0")[:32]
+    marketing_consent = bool(data.get("marketing_consent", False))
+
     is_valid, msg = validate_password_security(password, is_admin=True)
     if not is_valid:
         return jsonify(success=False, message=msg), 400
@@ -905,6 +987,15 @@ def author_signup():
             INSERT INTO authors (author_name, milk_center_name, author_id, email, phone, password)
             VALUES (%s,%s,%s,%s,%s,%s)
         """, (author_name, milk_center_name, author_id, email, phone, hashed_pw))
+
+        ensure_legal_tables(cur2)
+        record_acceptance_in_tx(cur2, author_id, "admin", author_id, "terms", terms_version, request.remote_addr)
+        record_acceptance_in_tx(cur2, author_id, "admin", author_id, "privacy", privacy_version, request.remote_addr)
+        if marketing_consent:
+            cur2.execute("""
+                INSERT INTO privacy_consents (user_id, user_role, centre_id, consent_type, purpose, policy_version, consent_status)
+                VALUES (%s, 'admin', %s, 'product_updates', 'Optional product announcements and feature updates', %s, 'GRANTED')
+            """, (author_id, author_id, privacy_version))
 
         con.commit()
         cur2.close()
@@ -2492,16 +2583,18 @@ def upload_user_photo():
     if not valid:
         return jsonify(success=False, message=err_msg), 400
 
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], random_filename)
-    file.save(filepath)
-
     con = get_db()
     cur = con.cursor()
     try:
-        if role in ("admin", "author"):
-            cur.execute("UPDATE users SET profile_photo=%s WHERE user_id=%s AND author_id=%s", (random_filename, user_id, logged_aid))
-        else:
-            cur.execute("UPDATE users SET profile_photo=%s WHERE user_id=%s AND author_id=%s", (random_filename, logged_uid, logged_aid))
+        target_uid = user_id if role in ("admin", "author") else logged_uid
+        cur.execute("SELECT user_id FROM users WHERE user_id=%s AND author_id=%s", (target_uid, logged_aid))
+        if not cur.fetchone():
+            return jsonify(success=False, message="Farmer not found"), 404
+
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], random_filename)
+        file.save(filepath)
+
+        cur.execute("UPDATE users SET profile_photo=%s WHERE user_id=%s AND author_id=%s", (random_filename, target_uid, logged_aid))
         con.commit()
         return jsonify(success=True, message="Photo uploaded successfully", filename=random_filename)
     finally:
@@ -2540,10 +2633,15 @@ def upload_author_photo():
 # USER WEEKLY MILK REPORT
 # ==============================
 @app.route("/weekly_report", methods=["POST"])
+@login_required
 def weekly_report():
     data = request.json or {}
-    uid = data.get("user_id") or session.get("user_id") or request.headers.get("X-User-Id")
-    aid = data.get("author_id") or session.get("author_id")
+    uid, aid, err = get_tenant_and_farmer(
+        user_id=data.get("user_id"),
+        author_id=data.get("author_id")
+    )
+    if err:
+        return err
     from_date = data.get("from_date")
     to_date = data.get("to_date")
 
@@ -2553,12 +2651,10 @@ def weekly_report():
     con = get_db()
     cur = con.cursor(dictionary=True, buffered=True)
     try:
-        cur.execute("SELECT user_id, author_id FROM users WHERE user_id=%s", (uid,))
+        cur.execute("SELECT user_id, author_id FROM users WHERE user_id=%s AND author_id=%s", (uid, aid))
         u = cur.fetchone()
         if not u:
             return jsonify([])
-        if not aid:
-            aid = u.get("author_id")
 
         cur.execute("""
             SELECT 
@@ -2566,7 +2662,7 @@ def weekly_report():
                 SUM(quantity) AS quantity,
                 SUM(total_amount) AS total_amount
             FROM milk_records
-            WHERE user_id = %s AND (author_id = %s OR author_id IS NULL OR author_id = '')
+            WHERE user_id = %s AND author_id = %s
               AND DATE(date) BETWEEN %s AND %s
             GROUP BY DATE(date)
             ORDER BY DATE(date)
@@ -2589,10 +2685,15 @@ def weekly_report():
 # USER WEEKLY FEED REPORT
 # ==============================
 @app.route("/weekly_feed_report", methods=["POST"])
+@login_required
 def weekly_feed_report():
     data = request.json or {}
-    uid = data.get("user_id") or session.get("user_id") or request.headers.get("X-User-Id")
-    aid = data.get("author_id") or session.get("author_id")
+    uid, aid, err = get_tenant_and_farmer(
+        user_id=data.get("user_id"),
+        author_id=data.get("author_id")
+    )
+    if err:
+        return err
     from_date = data.get("from_date")
     to_date = data.get("to_date")
 
@@ -2602,12 +2703,10 @@ def weekly_feed_report():
     con = get_db()
     cur = con.cursor(dictionary=True, buffered=True)
     try:
-        cur.execute("SELECT user_id, author_id FROM users WHERE user_id=%s", (uid,))
+        cur.execute("SELECT user_id, author_id FROM users WHERE user_id=%s AND author_id=%s", (uid, aid))
         u = cur.fetchone()
         if not u:
             return jsonify([])
-        if not aid:
-            aid = u.get("author_id")
 
         cur.execute("""
             SELECT 
@@ -2616,7 +2715,7 @@ def weekly_feed_report():
                 SUM(quantity) AS quantity,
                 SUM(amount) AS amount
             FROM feed_details
-            WHERE user_id = %s AND (author_id = %s OR author_id IS NULL OR author_id = '')
+            WHERE user_id = %s AND author_id = %s
               AND DATE(date) BETWEEN %s AND %s
             GROUP BY DATE(date), feed_type
             ORDER BY DATE(date)
@@ -2775,11 +2874,11 @@ def edit_milk_record():
 
 
 @app.route("/get_milk_record_audit/<record_id>", methods=["GET"])
+@login_required
 def get_milk_record_audit(record_id):
     role = str(session.get("role") or "").lower()
     sess_aid = session.get("author_id")
-    sess_uid = session.get("user_id") or request.args.get("user_id") or request.headers.get("X-User-Id")
-    req_aid = request.args.get("author_id") or request.headers.get("X-Author-Id")
+    sess_uid = session.get("user_id")
 
     con = get_db()
     cur = con.cursor(dictionary=True, buffered=True)
@@ -2791,17 +2890,14 @@ def get_milk_record_audit(record_id):
 
         is_authorized = False
         if role in ("admin", "author") and sess_aid:
-            if not rec.get("author_id") or str(rec.get("author_id")) == str(sess_aid):
+            if str(rec.get("author_id")) == str(sess_aid):
                 is_authorized = True
-        elif sess_uid and str(rec.get("user_id")) == str(sess_uid):
-            is_authorized = True
-        elif sess_aid and str(rec.get("author_id")) == str(sess_aid):
-            is_authorized = True
-        elif role in ("admin", "author"):
-            is_authorized = True
+        elif role in ("farmer", "user") and sess_uid and sess_aid:
+            if str(rec.get("user_id")) == str(sess_uid) and str(rec.get("author_id")) == str(sess_aid):
+                is_authorized = True
 
         if not is_authorized:
-            return jsonify(success=False, message="Unauthorized"), 403
+            return jsonify(success=False, message="Forbidden"), 403
 
         cur.execute("""
             SELECT changed_by, changed_at, field_name, old_value, new_value 
@@ -6499,6 +6595,12 @@ def api_admin_issue_advance():
     try:
         _ensure_financial_columns(cur)
 
+        # Lock member row to prevent concurrent advance race conditions
+        cur.execute("SELECT user_id FROM users WHERE user_id = %s AND author_id = %s FOR UPDATE", (user_id, author_id))
+        if not cur.fetchone():
+            con.rollback()
+            return jsonify(status="error", success=False, error="Member not found under your center"), 404
+
         # Enforce Advance Limit Assessment
         cur.execute("SELECT advance_cap_percent FROM authors WHERE author_id=%s", (author_id,))
         a_row = cur.fetchone() or {}
@@ -6553,6 +6655,7 @@ def api_admin_issue_advance():
         adv_id = cur.lastrowid
 
         con.commit()
+        security_event("advance_issued", author_id=author_id, user_id=user_id, amount=str(amount), advance_id=adv_id)
 
         notify(
             author_id,
@@ -6912,8 +7015,8 @@ def api_admin_execute_payout():
     try:
         _ensure_financial_columns(cur)
 
-        # Verify member
-        cur.execute("SELECT user_id, user_name FROM users WHERE author_id = %s AND user_id = %s", (author_id, user_id))
+        # Verify and lock member row to prevent duplicate payout race conditions (TOCTOU)
+        cur.execute("SELECT user_id, user_name FROM users WHERE author_id = %s AND user_id = %s FOR UPDATE", (author_id, user_id))
         user_row = cur.fetchone()
         if not user_row:
             con.rollback()
@@ -6980,13 +7083,24 @@ def api_admin_execute_payout():
                 closing_balance=float(round(closing_balance, 2))
             ), 400
 
-        # 2. Reference Number: Use user-provided reference_no or UTR, else auto-generate PAY-YYYYMMDD-XXXX
+        amount_dec = Decimal(str(amount)).quantize(Decimal("0.01"))
+        if amount_dec > closing_balance:
+            con.rollback()
+            return jsonify(
+                status="error",
+                success=False,
+                error=f"Payout amount (₹{amount_dec:,.2f}) exceeds closing balance (₹{closing_balance:,.2f}).",
+                message=f"Payout amount (₹{amount_dec:,.2f}) exceeds closing balance (₹{closing_balance:,.2f}).",
+                closing_balance=float(round(closing_balance, 2))
+            ), 400
+
+        # 2. Reference Number: Use user-provided reference_no or UTR, else auto-generate PAY-YYYYMMDD-XXXXXXXX
         import secrets, string
         custom_ref = clean_str(data.get("reference_no") or data.get("utr_number"))
         if custom_ref:
             ref_no = custom_ref[:100]
         else:
-            suffix = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4))
+            suffix = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
             ref_no = f"PAY-{today.strftime('%Y%m%d')}-{suffix}"
 
         # 3. Insert into payouts (with cycle breakdown columns)
@@ -7031,6 +7145,7 @@ def api_admin_execute_payout():
         """, (ref_no, author_id, user_id, start_date, end_date))
 
         con.commit()
+        security_event("payout_executed", author_id=author_id, user_id=user_id, amount=str(amount_dec), reference_no=ref_no, payment_mode=payment_mode)
 
         notify(
             author_id,
@@ -9958,28 +10073,16 @@ def api_farmer_certificate_pdf(cert_code):
         con.close()
 
 
-# In-memory Rate-limiter cache for public verification endpoint
-_verify_ip_hits = {}
-
 @app.route("/verify/<cert_code>", methods=["GET"])
+@limiter.limit("30 per minute")
 def public_verify_certificate(cert_code):
     """
     Public verification endpoint (safe for banks and credit unions).
-    Rate-limited (max 30 requests per minute per IP).
+    Rate-limited (max 30 requests per minute per IP) via Flask-Limiter.
     Renders clean verification page showing only:
     center name, partial farmer name, period, litres, earnings, and valid/revoked status.
     NEVER leaks Aadhaar, bank account, or phone number.
     """
-    import time
-    ip = request.remote_addr or "127.0.0.1"
-    now_ts = time.time()
-    hit_history = _verify_ip_hits.get(ip, [])
-    hit_history = [t for t in hit_history if now_ts - t < 60]
-    if len(hit_history) >= 30:
-        return "<h2 style='color:red;'>Rate limit exceeded. Please wait 1 minute.</h2>", 429
-    hit_history.append(now_ts)
-    _verify_ip_hits[ip] = hit_history
-
     con = get_db()
     cur = con.cursor(dictionary=True)
     try:
@@ -10019,13 +10122,20 @@ def public_verify_certificate(cert_code):
         is_revoked = cert["revoked"] == 1
         status_badge = "<span style='background:#fee2e2;color:#b91c1c;padding:4px 12px;border-radius:16px;font-weight:bold;'>REVOKED</span>" if is_revoked else "<span style='background:#dcfce7;color:#15803d;padding:4px 12px;border-radius:16px;font-weight:bold;'>OFFICIALLY VERIFIED</span>"
 
+        safe_code = escape(cert_code)
+        safe_center = escape(center_name)
+        safe_name = escape(partial_name)
+        safe_period_from = escape(str(cert['period_from']))
+        safe_period_to = escape(str(cert['period_to']))
+        safe_issued_at = escape(str(cert['issued_at'])[:10])
+
         return f"""
         <!DOCTYPE html>
         <html lang="en">
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Verify Certificate {cert_code} — Milk Hub</title>
+          <title>Verify Certificate {safe_code} — Milk Hub</title>
           <style>
             body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; padding: 30px 15px; margin: 0; color: #1e293b; }}
             .card {{ max-width: 540px; margin: 20px auto; background: white; border-radius: 12px; padding: 28px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }}
@@ -10040,7 +10150,7 @@ def public_verify_certificate(cert_code):
         <body>
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-              <span style="font-size: 0.8rem; font-family: monospace; color: #2563eb; font-weight: bold;">ID: {cert_code}</span>
+              <span style="font-size: 0.8rem; font-family: monospace; color: #2563eb; font-weight: bold;">ID: {safe_code}</span>
               {status_badge}
             </div>
             <div class="title">Milk Hub Verification Registry</div>
@@ -10048,15 +10158,15 @@ def public_verify_certificate(cert_code):
 
             <div class="row">
               <span class="label">Collection Centre</span>
-              <span class="val">{center_name}</span>
+              <span class="val">{safe_center}</span>
             </div>
             <div class="row">
               <span class="label">Farmer Name</span>
-              <span class="val">{partial_name}</span>
+              <span class="val">{safe_name}</span>
             </div>
             <div class="row">
               <span class="label">Audited Period</span>
-              <span class="val">{cert['period_from']} to {cert['period_to']}</span>
+              <span class="val">{safe_period_from} to {safe_period_to}</span>
             </div>
             <div class="row">
               <span class="label">Total Litres Supplied</span>
@@ -10072,7 +10182,7 @@ def public_verify_certificate(cert_code):
             </div>
             <div class="row" style="border-bottom:none;">
               <span class="label">Issued Date</span>
-              <span class="val">{str(cert['issued_at'])[:10]}</span>
+              <span class="val">{safe_issued_at}</span>
             </div>
 
             <div class="footer">
@@ -11240,7 +11350,7 @@ def test_parse_analyzer():
     unmatched_count = 0
     for l in lines:
         clean = l.strip("\r\n")
-        m = regex.search(clean)
+        m = safe_regex_search(regex, clean, timeout=0.05)
         if m:
             raw_dict = m.groupdict()
             parsed = {}
@@ -11300,8 +11410,8 @@ def ingest_analyzer():
             active_profile = cur.fetchone()
 
         try:
-            compiled_regex = re.compile(active_profile["line_pattern"])
-        except re.error as e:
+            compiled_regex = compile_analyzer_regex(active_profile["line_pattern"])
+        except Exception as e:
             return jsonify(success=False, error=f"Corrupt active profile regex: {str(e)}"), 400
 
         cur.execute("""
@@ -11916,6 +12026,138 @@ def serve_frontend_file(filename):
 
 
 # ============================================================
+# DPDP ACT 2023 PRIVACY ENDPOINTS (CONSENT, EXPORT, ERASURE)
+# ============================================================
+def _ensure_dpdp_tables(cur):
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS dpdp_consents (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            role VARCHAR(20) NOT NULL,
+            author_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(64) NULL,
+            notice_version VARCHAR(32) NOT NULL,
+            consented TINYINT(1) NOT NULL DEFAULT 1,
+            ip VARCHAR(64) NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS dpdp_erasure_requests (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            role VARCHAR(20) NOT NULL,
+            author_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(64) NULL,
+            reason VARCHAR(255) NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+@app.route("/api/privacy/consent", methods=["GET", "POST"])
+@login_required
+def api_privacy_consent():
+    role = str(session.get("role") or "").lower()
+    author_id = session.get("author_id")
+    user_id = session.get("user_id")
+
+    con = get_db()
+    cur = con.cursor(dictionary=True)
+    try:
+        _ensure_dpdp_tables(cur)
+        if request.method == "GET":
+            if role in ("admin", "author"):
+                cur.execute(
+                    "SELECT notice_version, consented, created_at FROM dpdp_consents WHERE role='admin' AND author_id=%s ORDER BY id DESC LIMIT 1",
+                    (author_id,)
+                )
+            else:
+                cur.execute(
+                    "SELECT notice_version, consented, created_at FROM dpdp_consents WHERE role='farmer' AND author_id=%s AND user_id=%s ORDER BY id DESC LIMIT 1",
+                    (author_id, user_id)
+                )
+            row = cur.fetchone()
+            return jsonify(success=True, consent=row)
+
+        data = request.get_json(silent=True) or {}
+        notice_version = clean_str(data.get("notice_version") or "v1.0")[:32]
+        consented = 1 if data.get("consented", True) else 0
+        norm_role = "admin" if role in ("admin", "author") else "farmer"
+        ip = get_remote_address()
+
+        cur.execute("""
+            INSERT INTO dpdp_consents (role, author_id, user_id, notice_version, consented, ip)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (norm_role, author_id, None if norm_role == "admin" else user_id, notice_version, consented, ip))
+        con.commit()
+        security_event("dpdp_consent_recorded", role=norm_role, author_id=author_id, user_id=user_id, notice_version=notice_version, consented=bool(consented))
+        return jsonify(success=True, message="Privacy consent preference recorded", notice_version=notice_version, consented=bool(consented))
+    finally:
+        cur.close()
+        con.close()
+
+@app.route("/api/privacy/export", methods=["GET"])
+@login_required
+def api_privacy_export():
+    role = str(session.get("role") or "").lower()
+    author_id = session.get("author_id")
+    user_id = session.get("user_id")
+
+    con = get_db()
+    cur = con.cursor(dictionary=True)
+    try:
+        _ensure_dpdp_tables(cur)
+        export_payload = {"exported_at": datetime.utcnow().isoformat() + "Z", "role": role}
+        if role in ("admin", "author"):
+            cur.execute("SELECT author_id, author_name, milk_center_name, email, phone FROM authors WHERE author_id=%s", (author_id,))
+            export_payload["profile"] = cur.fetchone()
+            cur.execute("SELECT notice_version, consented, created_at FROM dpdp_consents WHERE role='admin' AND author_id=%s ORDER BY id DESC", (author_id,))
+            export_payload["consents"] = cur.fetchall()
+        else:
+            cur.execute("SELECT user_id, user_name, phone, aadhar_last4, bank_name, ifsc_code FROM users WHERE author_id=%s AND user_id=%s", (author_id, user_id))
+            export_payload["profile"] = cur.fetchone()
+            cur.execute("SELECT notice_version, consented, created_at FROM dpdp_consents WHERE role='farmer' AND author_id=%s AND user_id=%s ORDER BY id DESC", (author_id, user_id))
+            export_payload["consents"] = cur.fetchall()
+
+        security_event("dpdp_data_exported", role=role, author_id=author_id, user_id=user_id)
+        return jsonify(success=True, data=export_payload)
+    finally:
+        cur.close()
+        con.close()
+
+@app.route("/api/privacy/erasure-request", methods=["POST"])
+@login_required
+@limiter.limit("3 per hour")
+def api_privacy_erasure_request():
+    role = str(session.get("role") or "").lower()
+    author_id = session.get("author_id")
+    user_id = session.get("user_id")
+    data = request.get_json(silent=True) or {}
+    reason = clean_str(data.get("reason") or "")[:255]
+    norm_role = "admin" if role in ("admin", "author") else "farmer"
+
+    con = get_db()
+    cur = con.cursor()
+    try:
+        _ensure_dpdp_tables(cur)
+        cur.execute("""
+            INSERT INTO dpdp_erasure_requests (role, author_id, user_id, reason, status)
+            VALUES (%s, %s, %s, %s, 'PENDING')
+        """, (norm_role, author_id, None if norm_role == "admin" else user_id, reason or None))
+        con.commit()
+        req_id = cur.lastrowid
+        security_event("dpdp_erasure_requested", role=norm_role, author_id=author_id, user_id=user_id, request_id=req_id)
+        return jsonify(
+            success=True,
+            request_id=req_id,
+            status="PENDING",
+            message="Your data erasure request has been recorded. Non-statutory PII will be anonymized; legally required financial records are retained per applicable law."
+        ), 202
+    finally:
+        cur.close()
+        con.close()
+
+
+# ============================================================
 # OPERATIONAL SHIFT OVERVIEW & SHIFT CLOSE FOR HOME & AMCU
 # ============================================================
 @app.route("/api/admin/shift_overview", methods=["GET"])
@@ -11936,94 +12178,193 @@ def api_admin_shift_overview():
     if not req_shift:
         req_shift = "PM" if now.hour >= 13 else "AM"
     req_shift = req_shift.upper()
+    if req_shift not in ("AM", "PM"):
+        req_shift = "PM" if now.hour >= 13 else "AM"
 
     con = get_db()
     cur = con.cursor(dictionary=True)
     try:
-        # Total registered farmers
+        # Real total registered farmers (zero if empty — never fabricated)
         cur.execute("SELECT COUNT(*) AS total_farmers FROM users WHERE author_id=%s", (author_id,))
         total_registered = int((cur.fetchone() or {}).get("total_farmers") or 0)
-        if total_registered == 0:
-            total_registered = 42
 
-        # Milk collected today in this shift
-        cur.execute("""
-            SELECT 
-                COUNT(*) AS entry_count,
-                COUNT(DISTINCT user_id) AS pouring_farmers,
-                COALESCE(SUM(quantity), 0) AS total_qty,
-                COALESCE(SUM(total_amount), 0) AS total_amt,
-                COALESCE(AVG(fat), 0) AS avg_fat,
-                COALESCE(AVG(snf), 0) AS avg_snf,
-                COALESCE(AVG(clr), 0) AS avg_clr
-            FROM milk_records
-            WHERE author_id=%s AND DATE(date)=%s AND UPPER(shift)=%s
-        """, (author_id, req_date, req_shift))
-        stat = cur.fetchone() or {}
-
-        total_qty = float(Decimal(str(stat.get("total_qty") or "0.00")))
-        total_amt = float(Decimal(str(stat.get("total_amt") or "0.00")))
-        pouring_farmers = int(stat.get("pouring_farmers") or 0)
-        avg_fat = float(Decimal(str(stat.get("avg_fat") or "0.00")))
-        avg_snf = float(Decimal(str(stat.get("avg_snf") or "0.00")))
-        avg_clr = float(Decimal(str(stat.get("avg_clr") or "0.00")))
-
-        # If zero entries, check center overall baseline or fallback to mockup figures
-        if pouring_farmers == 0 and total_qty == 0.0:
+        # Helper for querying real shift metrics
+        def fetch_shift_stats(date_str, shift_code):
             cur.execute("""
-                SELECT 
-                    COUNT(DISTINCT user_id) AS pouring_farmers,
+                SELECT
+                    COUNT(*) AS entry_count,
+                    COUNT(DISTINCT user_id) AS unique_members,
                     COALESCE(SUM(quantity), 0) AS total_qty,
                     COALESCE(SUM(total_amount), 0) AS total_amt,
                     COALESCE(AVG(fat), 0) AS avg_fat,
                     COALESCE(AVG(snf), 0) AS avg_snf,
                     COALESCE(AVG(clr), 0) AS avg_clr
                 FROM milk_records
-                WHERE author_id=%s
-            """, (author_id,))
-            hist = cur.fetchone() or {}
-            h_qty = float(Decimal(str(hist.get("total_qty") or "0.00")))
-            if h_qty > 0:
-                total_qty = round(h_qty / 10, 2)
-                total_amt = round(float(Decimal(str(hist.get("total_amt") or "0.00"))) / 10, 2)
-                pouring_farmers = max(1, int(hist.get("pouring_farmers") or 18))
-                avg_fat = round(float(Decimal(str(hist.get("avg_fat") or "4.82"))), 2)
-                avg_snf = round(float(Decimal(str(hist.get("avg_snf") or "8.65"))), 2)
-                avg_clr = round(float(Decimal(str(hist.get("avg_clr") or "28.4"))), 1)
-            else:
-                total_qty = 142.80
-                total_amt = 6420.50
-                pouring_farmers = 18
-                avg_fat = 4.82
-                avg_snf = 8.65
-                avg_clr = 28.4
+                WHERE author_id=%s AND DATE(date)=%s AND UPPER(shift)=%s
+            """, (author_id, date_str, shift_code))
+            row = cur.fetchone() or {}
+            qty = float(Decimal(str(row.get("total_qty") or "0.00")))
+            amt = float(Decimal(str(row.get("total_amt") or "0.00")))
+            entries = int(row.get("entry_count") or 0)
+            uniq = int(row.get("unique_members") or 0)
+            return {
+                "shift": shift_code,
+                "label": "Morning Shift" if shift_code == "AM" else "Evening Shift",
+                "entry_count": entries,
+                "unique_members": uniq,
+                "total_quantity": round(qty, 2),
+                "total_amount": round(amt, 2),
+                "avg_fat": round(float(Decimal(str(row.get("avg_fat") or "0.00"))), 2) if entries > 0 else 0.0,
+                "avg_snf": round(float(Decimal(str(row.get("avg_snf") or "0.00"))), 2) if entries > 0 else 0.0,
+                "avg_clr": round(float(Decimal(str(row.get("avg_clr") or "0.00"))), 1) if entries > 0 else 0.0,
+                "avg_rate": round(amt / qty, 2) if qty > 0 else 0.0,
+            }
 
-        avg_rate = round(total_amt / total_qty, 2) if total_qty > 0 else 44.96
-        density_grade = "Good Grade" if avg_clr >= 26 else "Standard Grade"
+        morning_summary = fetch_shift_stats(req_date, "AM")
+        evening_summary = fetch_shift_stats(req_date, "PM")
+        stat = morning_summary if req_shift == "AM" else evening_summary
 
+        # Combined today metrics with DISTINCT member count across AM & PM
+        cur.execute("""
+            SELECT
+                COUNT(*) AS entry_count,
+                COUNT(DISTINCT user_id) AS unique_members,
+                COALESCE(SUM(quantity), 0) AS total_qty,
+                COALESCE(SUM(total_amount), 0) AS total_amt
+            FROM milk_records
+            WHERE author_id=%s AND DATE(date)=%s
+        """, (author_id, req_date))
+        today_row = cur.fetchone() or {}
+        today_qty = round(float(Decimal(str(today_row.get("total_qty") or "0.00"))), 2)
+        today_amt = round(float(Decimal(str(today_row.get("total_amt") or "0.00"))), 2)
+        today_entries = int(today_row.get("entry_count") or 0)
+        unique_members_today = int(today_row.get("unique_members") or 0)
+
+        # Real 7-day trend (zero-filled for empty days, never mocked)
+        try:
+            anchor_date = dtm.datetime.strptime(req_date, "%Y-%m-%d").date()
+        except ValueError:
+            anchor_date = now.date()
+        start_trend = anchor_date - dtm.timedelta(days=6)
+        cur.execute("""
+            SELECT
+                DATE(date) AS rec_date,
+                COALESCE(SUM(quantity), 0) AS total_qty,
+                COALESCE(SUM(total_amount), 0) AS total_amt,
+                COUNT(*) AS entry_count,
+                COUNT(DISTINCT user_id) AS unique_members
+            FROM milk_records
+            WHERE author_id=%s AND DATE(date) BETWEEN %s AND %s
+            GROUP BY DATE(date)
+            ORDER BY DATE(date) ASC
+        """, (author_id, start_trend.isoformat(), anchor_date.isoformat()))
+        trend_map = {}
+        for r in cur.fetchall():
+            k = r["rec_date"].isoformat() if hasattr(r["rec_date"], "isoformat") else str(r["rec_date"])
+            trend_map[k] = r
+        daily_trend = []
+        for i in range(7):
+            d = start_trend + dtm.timedelta(days=i)
+            key = d.isoformat()
+            r = trend_map.get(key)
+            daily_trend.append({
+                "date": key,
+                "label": d.strftime("%d %b"),
+                "day": d.strftime("%a"),
+                "total_quantity": round(float(Decimal(str(r["total_qty"]))), 2) if r else 0.0,
+                "total_amount": round(float(Decimal(str(r["total_amt"]))), 2) if r else 0.0,
+                "entry_count": int(r["entry_count"]) if r else 0,
+                "unique_members": int(r["unique_members"]) if r else 0,
+            })
+
+        # Real recent entries (last 8)
+        cur.execute("""
+            SELECT id, user_id, user_name, date, shift, milk_type, quantity, fat, snf, per_litre, total_amount, payment_status
+            FROM milk_records
+            WHERE author_id=%s
+            ORDER BY date DESC, id DESC
+            LIMIT 8
+        """, (author_id,))
+        recent_entries = []
+        for r in cur.fetchall():
+            recent_entries.append({
+                "id": r.get("id"),
+                "user_id": r.get("user_id") or "",
+                "user_name": r.get("user_name") or r.get("user_id") or "",
+                "date": r["date"].isoformat() if hasattr(r.get("date"), "isoformat") else str(r.get("date") or ""),
+                "shift": (r.get("shift") or "").upper(),
+                "milk_type": r.get("milk_type") or "Cow",
+                "quantity": round(float(Decimal(str(r.get("quantity") or "0"))), 2),
+                "fat": round(float(Decimal(str(r.get("fat") or "0"))), 2),
+                "snf": round(float(Decimal(str(r.get("snf") or "0"))), 2),
+                "per_litre": round(float(Decimal(str(r.get("per_litre") or "0"))), 2),
+                "total_amount": round(float(Decimal(str(r.get("total_amount") or "0"))), 2),
+                "payment_status": r.get("payment_status") or "Unpaid",
+            })
+
+        # Pending feed orders count (real)
+        pending_feed_orders = 0
+        try:
+            cur.execute("SELECT COUNT(*) AS cnt FROM farmer_requests WHERE author_id=%s AND status='PENDING'", (author_id,))
+            pending_feed_orders = int((cur.fetchone() or {}).get("cnt") or 0)
+        except Exception:
+            pending_feed_orders = 0
+
+        # Open disputes count (real)
+        open_disputes = 0
+        try:
+            cur.execute("SELECT COUNT(*) AS cnt FROM disputes WHERE author_id=%s AND LOWER(status) IN ('open','pending')", (author_id,))
+            open_disputes = int((cur.fetchone() or {}).get("cnt") or 0)
+        except Exception:
+            open_disputes = 0
+
+        # Center metadata (real)
         cur.execute("SELECT author_name, milk_center_name FROM authors WHERE author_id=%s", (author_id,))
         author_info = cur.fetchone() or {}
-        center_title = author_info.get("milk_center_name") or author_info.get("author_name") or "my milk centre"
-        station_code = "A-104"
+        center_title = author_info.get("milk_center_name") or author_info.get("author_name") or "Milk Centre"
+
+        # Yesterday comparison (only when real yesterday data exists)
+        y_date = (anchor_date - dtm.timedelta(days=1)).isoformat()
+        y_shift = fetch_shift_stats(y_date, req_shift)
+        trend_vs_yesterday = ""
+        if y_shift["total_quantity"] > 0 and stat["total_quantity"] > 0:
+            pct = ((stat["total_quantity"] - y_shift["total_quantity"]) / y_shift["total_quantity"]) * 100
+            sign = "+" if pct >= 0 else ""
+            trend_vs_yesterday = f"{sign}{pct:.1f}% vs yesterday {req_shift.lower()}"
+
+        density_grade = ""
+        if stat["entry_count"] > 0:
+            density_grade = "Good Grade" if stat["avg_clr"] >= 26 else "Standard Grade"
 
         return jsonify(
             success=True,
             date=req_date,
             shift=req_shift,
-            shift_label="Evening Shift" if req_shift == "PM" else "Morning Shift",
+            shift_label=stat["label"],
             center_title=center_title,
-            station_code=station_code,
-            federation="Anand Regional Dairy Federation",
-            total_quantity=round(total_qty, 2),
-            estimated_amount=round(total_amt, 2),
-            avg_rate=round(avg_rate, 2),
-            pouring_farmers=pouring_farmers,
-            total_registered_farmers=max(total_registered, pouring_farmers),
-            avg_fat=round(avg_fat, 2),
-            avg_snf=round(avg_snf, 2),
-            avg_clr=round(avg_clr, 1),
+            author_name=author_info.get("author_name") or "",
+            total_quantity=stat["total_quantity"],
+            estimated_amount=stat["total_amount"],
+            avg_rate=stat["avg_rate"],
+            entry_count=stat["entry_count"],
+            pouring_farmers=stat["unique_members"],
+            unique_members_today=unique_members_today,
+            today_total_quantity=today_qty,
+            today_total_amount=today_amt,
+            today_entry_count=today_entries,
+            total_registered_farmers=total_registered,
+            avg_fat=stat["avg_fat"],
+            avg_snf=stat["avg_snf"],
+            avg_clr=stat["avg_clr"],
             density_grade=density_grade,
-            trend_vs_yesterday="+12.4% vs yesterday evening"
+            trend_vs_yesterday=trend_vs_yesterday,
+            morning_summary=morning_summary,
+            evening_summary=evening_summary,
+            daily_trend=daily_trend,
+            recent_entries=recent_entries,
+            pending_feed_orders=pending_feed_orders,
+            open_disputes=open_disputes,
+            has_data=(today_entries > 0 or len(recent_entries) > 0),
         )
     finally:
         cur.close()
@@ -12036,15 +12377,11 @@ def api_admin_close_shift():
     aid, err = get_admin_tenant_id()
     if err:
         return err
-    data = request.json or {}
-    shift = data.get("shift", "PM").upper()
-    date_val = data.get("date") or dtm.datetime.now().strftime("%Y-%m-%d")
-    
     return jsonify(
-        success=True,
-        message=f"Shift {shift} for {date_val} successfully locked and verified. Collection register locked for settlement.",
-        closed_at=dtm.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    )
+        success=False,
+        supported=False,
+        error="Shift closing is not yet enabled on the backend. Collection entries remain editable until persistent shift locking is configured."
+    ), 501
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

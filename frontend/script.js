@@ -4,8 +4,8 @@
 // 1. Explicit override via window.MILK_HUB_API_URL if set
 // 2. Local development: defaults to backend on http://127.0.0.1:5000
 // 3. Unified full-stack deployment: uses current window.location.origin
-// 4. Decoupled frontend hosting (GitHub Pages, Vercel, Netlify): uses production API URL
-const PRODUCTION_FALLBACK_URL = "https://milkhub-api.onrender.com";
+// 4. Decoupled frontend hosting: set window.MILK_HUB_API_URL in your hosting HTML/config
+const PRODUCTION_FALLBACK_URL = window.location.origin;
 const isFile = window.location.protocol === "file:" || !window.location.hostname;
 const isLocal = isFile || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
 const isStaticHost = window.location.hostname.endsWith(".github.io") || 
@@ -384,7 +384,7 @@ function loadAuthorUsers() {
               <span style="font-weight:700; color:#1e40af; cursor:pointer;" onclick="viewMemberAnimals('${u.user_id}')" title="View animal profiles for Member ${u.user_id}">${safeText(u.user_id)}</span>
             </td>
             <td>
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=${encodeURIComponent(u.user_id)}" style="width:40px; height:40px; border-radius: 4px; vertical-align: middle; border: 1px solid var(--border);" alt="QR" />
+              <span style="display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:4px; vertical-align:middle; border:1px dashed var(--border); font-family:monospace; font-size:0.65rem; font-weight:700; color:#1e40af;" title="Member ID">${safeText(u.user_id)}</span>
             </td>
             <td>${safeText(u.login_id)}</td>
             <td>
@@ -1375,9 +1375,18 @@ function authorSignup() {
   const email = document.getElementById("email").value.trim();
   const phone = document.getElementById("phone").value.trim();
   const password = document.getElementById("password").value;
+  const termsEl = document.getElementById("terms_accepted");
+  const marketingEl = document.getElementById("marketing_consent");
+  const terms_accepted = termsEl ? termsEl.checked : false;
+  const marketing_consent = marketingEl ? marketingEl.checked : false;
 
   if (!author_name || !milk_center_name || !email || !phone || !password) {
     alert("Please fill all fields");
+    return;
+  }
+
+  if (!terms_accepted) {
+    alert("Please agree to the Terms & Conditions and acknowledge the Privacy Policy to continue.");
     return;
   }
 
@@ -1389,7 +1398,11 @@ function authorSignup() {
       milk_center_name: milk_center_name,
       email: email,
       phone: phone,
-      password: password
+      password: password,
+      terms_accepted: terms_accepted,
+      terms_version: "1.0",
+      privacy_version: "1.0",
+      marketing_consent: marketing_consent
     })
   })
     .then(res => res.json())
@@ -2542,9 +2555,9 @@ function openRaiseDisputeModal(recordId) {
     const found = Array.isArray(milkCache) ? milkCache.find(r => r.id === recordId) : null;
     if (found) {
       const dStr = found.date ? new Date(found.date).toLocaleDateString() : "-";
-      staticBox.innerHTML = `<strong>Selected Entry:</strong> ${dStr} (${found.shift}) - ${parseFloat(found.quantity || 0).toFixed(1)}L | FAT: ${found.fat}% | ₹${parseFloat(found.total_amount || 0).toFixed(2)}`;
+      staticBox.innerHTML = `<strong>Selected Entry:</strong> ${safeText(dStr)} (${safeText(found.shift)}) - ${parseFloat(found.quantity || 0).toFixed(1)}L | FAT: ${safeText(found.fat)}% | ₹${parseFloat(found.total_amount || 0).toFixed(2)}`;
     } else {
-      staticBox.innerHTML = `<strong>Record ID:</strong> #${recordId}`;
+      staticBox.innerHTML = `<strong>Record ID:</strong> #${safeText(recordId)}`;
     }
   }
 
@@ -2699,45 +2712,66 @@ function exportAccountingData(format) {
 ============================================================ */
 function printQrCard(userId, userName) {
   const centerName = localStorage.getItem("milk_center_name") || "Milk Centre";
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(userId)}`;
   const win = window.open("", "Print Card", "width=400,height=500");
-  win.document.write(`
-    <html>
-    <head>
-      <title>Farmer QR ID Card</title>
-      <style>
-        body { font-family: 'Poppins', sans-serif; text-align: center; padding: 20px; background: #f4f6f9; }
-        .card { background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 2px solid #3b82f6; padding: 20px; display: inline-block; width: 280px; }
-        .header { font-size: 1.1rem; font-weight: bold; color: #1e3a8a; margin-bottom: 5px; }
-        .subheader { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }
-        .qr-img { border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; margin-bottom: 15px; background: white; }
-        .name { font-size: 1.2rem; font-weight: bold; color: #1e293b; margin-top: 5px; }
-        .id { font-size: 0.9rem; color: #2563eb; font-weight: 600; margin-top: 2px; }
-        .footer { font-size: 0.65rem; color: #94a3b8; margin-top: 20px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
-        @media print {
-          body { background: white; padding: 0; }
-          .card { box-shadow: none; border: 1px solid #ccc; }
-        }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <div class="header">${centerName}</div>
-        <div class="subheader">Farmer Identity Card</div>
-        <img class="qr-img" src="${qrUrl}" alt="QR Code" width="150" height="150" />
-        <div class="name">${userName}</div>
-        <div class="id">Farmer ID: ${userId}</div>
-        <div class="footer">Scan at collection counter to auto-load profile.</div>
-      </div>
-      <script>
-        window.onload = function() {
-          window.print();
-        }
-      <\/script>
-    </body>
-    </html>
-  `);
-  win.document.close();
+  if (!win) return;
+
+  const doc = win.document;
+  doc.open();
+  doc.write("<!DOCTYPE html><html><head><title>Farmer ID Card</title></head><body></body></html>");
+  doc.close();
+
+  const style = doc.createElement("style");
+  style.textContent = [
+    "body { font-family: 'Poppins', sans-serif; text-align: center; padding: 20px; background: #f4f6f9; }",
+    ".card { background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 2px solid #3b82f6; padding: 20px; display: inline-block; width: 280px; }",
+    ".header { font-size: 1.1rem; font-weight: bold; color: #1e3a8a; margin-bottom: 5px; }",
+    ".subheader { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }",
+    ".qr-box { border: 1px dashed #94a3b8; padding: 18px 10px; border-radius: 8px; margin: 0 auto 15px auto; width: 150px; background: #f8fafc; font-family: monospace; font-size: 1rem; font-weight: 700; color: #0f172a; }",
+    ".name { font-size: 1.2rem; font-weight: bold; color: #1e293b; margin-top: 5px; }",
+    ".id { font-size: 0.9rem; color: #2563eb; font-weight: 600; margin-top: 2px; }",
+    ".footer { font-size: 0.65rem; color: #94a3b8; margin-top: 20px; border-top: 1px solid #f1f5f9; padding-top: 10px; }",
+    "@media print { body { background: white; padding: 0; } .card { box-shadow: none; border: 1px solid #ccc; } }"
+  ].join("\n");
+  doc.head.appendChild(style);
+
+  const card = doc.createElement("div");
+  card.className = "card";
+
+  const header = doc.createElement("div");
+  header.className = "header";
+  header.textContent = String(centerName || "Milk Centre");
+
+  const subheader = doc.createElement("div");
+  subheader.className = "subheader";
+  subheader.textContent = "Farmer Identity Card";
+
+  // Local identifier badge (avoids leaking farmer ID to third-party QR APIs)
+  const qrBox = doc.createElement("div");
+  qrBox.className = "qr-box";
+  qrBox.textContent = String(userId || "");
+
+  const nameEl = doc.createElement("div");
+  nameEl.className = "name";
+  nameEl.textContent = String(userName || "");
+
+  const idEl = doc.createElement("div");
+  idEl.className = "id";
+  idEl.textContent = "Farmer ID: " + String(userId || "");
+
+  const footer = doc.createElement("div");
+  footer.className = "footer";
+  footer.textContent = "Present at collection counter to load profile.";
+
+  card.appendChild(header);
+  card.appendChild(subheader);
+  card.appendChild(qrBox);
+  card.appendChild(nameEl);
+  card.appendChild(idEl);
+  card.appendChild(footer);
+  doc.body.appendChild(card);
+
+  win.focus();
+  win.print();
 }
 
 /* ============================================================
@@ -3665,7 +3699,7 @@ function loadDailyRegister() {
     .then(r => r.json())
     .then(data => {
       if (!data.success) {
-        if (body) body.innerHTML = `<tr><td colspan="15" style="text-align:center;padding:20px;color:#ef4444;">${data.message || "Error loading register"}</td></tr>`;
+        if (body) body.innerHTML = `<tr><td colspan="15" style="text-align:center;padding:20px;color:#ef4444;">${safeText(data.message || "Error loading register")}</td></tr>`;
         return;
       }
 
@@ -3868,7 +3902,7 @@ function loadMemberLedger() {
     .then(r => r.json())
     .then(data => {
       if (!data.success) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:#ef4444;">${data.message}</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:#ef4444;">${safeText(data.message)}</td></tr>`;
         return;
       }
 
@@ -3994,7 +4028,7 @@ function loadAgentRollup() {
     .then(r => r.json())
     .then(data => {
       if (!data.success) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#ef4444;">${data.message || "Error"}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#ef4444;">${safeText(data.message || "Error")}</td></tr>`;
         return;
       }
       if (!data.data.length) {
@@ -4841,7 +4875,7 @@ function loadAuthorRateChart(milkType = "Cow") {
     .then(data => {
       const slabs = (data.success && Array.isArray(data.data)) ? data.data : (Array.isArray(data) ? data : []);
       if (slabs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted);">No ${milkType} slabs configured.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted);">No ${safeText(milkType)} slabs configured.</td></tr>`;
         return;
       }
       tbody.innerHTML = slabs.map(s => `
@@ -6978,7 +7012,7 @@ function loadAuthorAnimals(targetUserId = null) {
     .then(res => res.json())
     .then(res => {
       if (!res.success) {
-        grid.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${res.error || "Failed to load animals"}</div>`;
+        grid.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${safeText(res.error || "Failed to load animals")}</div>`;
         return;
       }
 
@@ -7116,7 +7150,7 @@ function openAuthorAnimalModal(animalId = null, prefillUserId = null) {
   if (animalId) {
     const a = currentAuthorAnimalsList.find(item => item.id === animalId);
     if (!a) return;
-    title.innerHTML = `<i class="fa-solid fa-pen-to-square cert-modal-icon"></i> Edit Animal #${a.tag_no}`;
+    title.innerHTML = `<i class="fa-solid fa-pen-to-square cert-modal-icon"></i> Edit Animal #${safeText(a.tag_no)}`;
     editIdField.value = a.id;
 
     if (document.getElementById("authorAnimalUserId")) {
@@ -7251,7 +7285,7 @@ function loadFarmerAnimals() {
     .then(res => res.json())
     .then(res => {
       if (!res.success) {
-        grid.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${res.error || "Failed to load animals"}</div>`;
+        grid.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${safeText(res.error || "Failed to load animals")}</div>`;
         return;
       }
 
@@ -7287,7 +7321,7 @@ function openFarmerAnimalModal(animalId = null) {
   if (animalId) {
     const a = currentFarmerAnimalsList.find(item => item.id === animalId);
     if (!a) return;
-    title.innerHTML = `<i class="fa-solid fa-pen-to-square cert-modal-icon"></i> Edit Cattle #${a.tag_no}`;
+    title.innerHTML = `<i class="fa-solid fa-pen-to-square cert-modal-icon"></i> Edit Cattle #${safeText(a.tag_no)}`;
     editIdField.value = a.id;
 
     document.getElementById("userAnimalTagNo").value = a.tag_no || "";
@@ -7475,7 +7509,7 @@ function renderNavUsersTable(users) {
           <span class="member-table-uid">#${safeText(u.user_id)}</span>
         </td>
         <td>
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=${encodeURIComponent(u.user_id)}" class="member-table-avatar-qr" alt="QR" />
+          <span class="member-table-avatar-qr" style="display:inline-flex; align-items:center; justify-content:center; font-family:monospace; font-size:0.65rem; font-weight:700; border:1px dashed var(--border);" title="Member ID">${safeText(u.user_id)}</span>
         </td>
         <td>${safeText(u.login_id || u.user_id)}</td>
         <td>
@@ -7641,7 +7675,7 @@ function openMemberFullDetailsModal(userId) {
     .then(res => res.json())
     .then(res => {
       if (!res.success) {
-        animalsContainer.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${res.error || "Failed to load animals"}</div>`;
+        animalsContainer.innerHTML = `<div class="animals-empty-state"><i class="fa-solid fa-triangle-exclamation"></i> ${safeText(res.error || "Failed to load animals")}</div>`;
         return;
       }
 
@@ -8671,7 +8705,7 @@ function testWebcamInHardwareTab() {
       alert("Camera Access Denied or Unavailable:\n" + err.message + "\n\nPlease click the lock/tune icon in your browser URL address bar and allow Camera permissions for Milk Hub.");
       const devCamStatus = document.getElementById("hwDevCamStatus");
       if (devCamStatus) {
-        devCamStatus.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> Permission Blocked: ${err.name}</span>`;
+        devCamStatus.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> Permission Blocked: ${safeText(err.name)}</span>`;
       }
     });
 }

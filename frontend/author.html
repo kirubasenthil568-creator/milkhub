@@ -6,11 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Author Dashboard — Milk Hub ERP</title>
   <meta name="description" content="Milk Hub ERP - Author Dashboard for milk collection center management" />
+  <meta name="theme-color" content="#174A3A" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme.css" />
   <style>
     /* ==========================================================================
        MEMBER PAYOUT PORTAL (Scoped, Zero External Deps, Light + Dark Theme)
@@ -688,6 +693,11 @@
 
         <!-- Right side -->
         <div class="header-right">
+          <span class="mh-topbar-chip mh-topbar-date" id="mhTopbarDate">Loading...</span>
+          <span class="mh-topbar-chip mh-topbar-shift" id="mhTopbarShift">
+            <span class="mh-shift-dot" aria-hidden="true"></span>
+            <span id="mhTopbarShiftText">Shift</span>
+          </span>
           <div class="header-user-info">
             <span class="header-user-name" id="authorBadge">Loading...</span>
             <span class="header-center-badge" id="authorMilkCenterBadge">Milk Centre</span>
@@ -703,8 +713,17 @@
         <!-- ===== SIDEBAR ===== -->
         <div class="sidebar">
           <div class="sidebar-header">
-            <span class="sidebar-logo"><i class="fa-solid fa-droplet auto-style-0de2aa"></i> Navigation</span>
-            <button class="close-sidebar-btn" type="button" onclick="toggleSidebar()" title="Close Sidebar">
+            <a href="javascript:void(0)" onclick="showSection('home')" class="mh-brand-link" aria-label="Milk Hub ERP Home">
+              <span class="mh-brand-mark"><i class="fa-solid fa-droplet"></i></span>
+              <span class="mh-brand-text">
+                <span class="mh-brand-name">Milk Hub ERP</span>
+                <span class="mh-brand-role">Centre Console</span>
+              </span>
+            </a>
+            <button type="button" class="mh-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse sidebar" aria-label="Collapse sidebar">
+              <i class="fa-solid fa-angles-left"></i>
+            </button>
+            <button class="close-sidebar-btn" type="button" onclick="toggleSidebar()" title="Close Sidebar" aria-label="Close Sidebar">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -743,7 +762,17 @@
           <div class="settings-btn-container">
             <button id="btnAuthorSidebarSettings" type="button" class="settings-icon-btn"
               onclick="showSection('authorSettings'); loadCenterSettings();" title="Settings">
-              <i class="fa-solid fa-gear"></i> Settings
+              <i class="fa-solid fa-gear"></i> <span class="mh-sidebar-footer-label">Settings</span>
+            </button>
+            <div class="mh-sidebar-user">
+              <span class="mh-sidebar-avatar" id="mhSidebarAvatar">MH</span>
+              <div class="mh-sidebar-user-meta">
+                <div class="mh-sidebar-user-name" id="mhSidebarUserName">Centre Operator</div>
+                <div class="mh-sidebar-user-sub" id="mhSidebarUserSub">Milk Centre</div>
+              </div>
+            </div>
+            <button type="button" class="mh-sidebar-logout" onclick="logout()" title="Logout">
+              <i class="fa-solid fa-right-from-bracket"></i> <span class="mh-sidebar-footer-label">Logout</span>
             </button>
           </div>
         </div>
@@ -758,20 +787,199 @@
           <!-- ============================================================ -->
 
           <div id="home" class="section active">
-            <div class="erp-card">
-              <div class="erp-card-title"><i class="fa-solid fa-house"></i> Dashboard Home</div>
-              <div class="auto-style-fb8485">
-                <!-- Clock Card -->
-                <div class="auto-style-00b1a5">
-                  <div id="homeDate" class="auto-style-f42ca4"></div>
-                  <div id="homeDay" class="auto-style-ea8db8"></div>
-                  <div id="homeTime" class="auto-style-9b77d6"></div>
-                  <div id="homeShift" class="auto-style-42529c"></div>
+            <div id="mhAuthorHomeDash" class="mh-content-inner">
+              <!-- Hidden legacy ID anchors preserved for existing scripts -->
+              <div style="display:none;" aria-hidden="true">
+                <span id="homeDate"></span>
+                <span id="homeDay"></span>
+                <span id="homeTime"></span>
+                <span id="homeShift"></span>
+                <span id="homeMilkCenterName"></span>
+              </div>
+
+              <!-- Personalized Welcome Row -->
+              <div class="mh-page-intro">
+                <div>
+                  <h1 class="mh-page-heading">Good day, <span id="mhAuthorGreetName">Operator</span></h1>
+                  <p class="mh-page-subheading" id="mhAuthorCenterLine">Loading centre summary...</p>
                 </div>
-                <!-- Milk Centre -->
-                <div class="erp-card auto-style-a2d48c">
-                  <div class="auto-style-435648">Active Milk Centre</div>
-                  <div id="homeMilkCenterName" class="auto-style-eadd37"></div>
+                <div class="mh-intro-actions">
+                  <span id="mhHomeShiftBadge" class="mh-badge mh-badge-success">Active Shift</span>
+                  <button type="button" class="mh-btn" onclick="renderAuthorHomeDashboard();" title="Refresh summary">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                  </button>
+                  <button type="button" class="mh-btn mh-btn-primary" onclick="showSection('amcu');">
+                    <i class="fa-solid fa-plus"></i> New Collection
+                  </button>
+                </div>
+              </div>
+
+              <!-- Real KPI Cards (Zero fake numbers when DB is empty) -->
+              <div class="mh-kpi-grid">
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Today's Milk</span>
+                    <span class="mh-kpi-icon"><i class="fa-solid fa-droplet"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhKpiTodayQty">0.00 L</div>
+                  <div class="mh-kpi-meta" id="mhKpiTodayQtyMeta">Loading...</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Registered Members</span>
+                    <span class="mh-kpi-icon emerald"><i class="fa-solid fa-users"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhKpiMembers">0</div>
+                  <div class="mh-kpi-meta" id="mhKpiMembersMeta">Total member directory</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Supplying Today</span>
+                    <span class="mh-kpi-icon gold"><i class="fa-solid fa-user-check"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhKpiUniqueToday">0</div>
+                  <div class="mh-kpi-meta" id="mhKpiUniqueMeta">Unique members today</div>
+                </div>
+                <div class="mh-kpi-card">
+                  <div class="mh-kpi-top">
+                    <span class="mh-kpi-label">Collection Amount</span>
+                    <span class="mh-kpi-icon"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+                  </div>
+                  <div class="mh-kpi-value" id="mhKpiTodayAmt">₹0.00</div>
+                  <div class="mh-kpi-meta" id="mhKpiAmtMeta">Today's total payable value</div>
+                </div>
+              </div>
+
+              <!-- Quick Actions -->
+              <div class="mh-quick-actions">
+                <button type="button" class="mh-quick-btn" onclick="showSection('amcu');">
+                  <span class="mh-quick-btn-icon"><i class="fa-solid fa-clipboard-list"></i></span>
+                  <span class="mh-quick-btn-text">
+                    <span class="mh-quick-btn-title">AMCU Direct Entry</span>
+                    <span class="mh-quick-btn-sub">Log milk &amp; print slip (F9)</span>
+                  </span>
+                </button>
+                <button type="button" class="mh-quick-btn" onclick="showSection('authorProfilesSection'); switchProfilesTab('members');">
+                  <span class="mh-quick-btn-icon"><i class="fa-solid fa-user-plus"></i></span>
+                  <span class="mh-quick-btn-text">
+                    <span class="mh-quick-btn-title">Members &amp; Cattle</span>
+                    <span class="mh-quick-btn-sub">Manage supplier directory</span>
+                  </span>
+                </button>
+                <button type="button" class="mh-quick-btn" onclick="showSection('feed');">
+                  <span class="mh-quick-btn-icon"><i class="fa-solid fa-wheat-awn"></i></span>
+                  <span class="mh-quick-btn-text">
+                    <span class="mh-quick-btn-title">Feed Entry</span>
+                    <span class="mh-quick-btn-sub">Sales &amp; member requests</span>
+                  </span>
+                </button>
+                <button type="button" class="mh-quick-btn" onclick="showSection('memberPayoutPortalSection'); if (window.MPP) window.MPP.openTab();">
+                  <span class="mh-quick-btn-icon"><i class="fa-solid fa-wallet"></i></span>
+                  <span class="mh-quick-btn-text">
+                    <span class="mh-quick-btn-title">Payout Portal</span>
+                    <span class="mh-quick-btn-sub">Bills, advances &amp; settlements</span>
+                  </span>
+                </button>
+              </div>
+
+              <!-- Trend Chart + Morning/Evening Shift Summary -->
+              <div class="mh-dash-grid">
+                <div class="mh-panel">
+                  <div class="mh-panel-head">
+                    <div>
+                      <h2 class="mh-panel-title">7-Day Milk Collection Trend</h2>
+                      <p class="mh-panel-sub">Real daily total litres recorded at this centre</p>
+                    </div>
+                    <button type="button" class="mh-btn" style="height:34px; font-size:12.5px;" onclick="showSection('reportSection');">
+                      View Reports
+                    </button>
+                  </div>
+                  <div id="mhTrendChartBox">
+                    <div class="mh-empty-state" style="padding:28px;">Loading trend data...</div>
+                  </div>
+                </div>
+
+                <div class="mh-panel">
+                  <div class="mh-panel-head">
+                    <div>
+                      <h2 class="mh-panel-title">Today's Shift Summary</h2>
+                      <p class="mh-panel-sub">Unique members (entries) separated accurately</p>
+                    </div>
+                  </div>
+                  <div class="mh-shift-stack">
+                    <div class="mh-shift-card" id="mhShiftCardAM">
+                      <div class="mh-shift-head">
+                        <span class="mh-shift-name"><i class="fa-solid fa-sun" style="color:var(--mh-secondary);"></i> Morning Shift (AM)</span>
+                        <span class="mh-badge mh-badge-neutral" id="mhShiftAMQuality">No readings</span>
+                      </div>
+                      <div class="mh-shift-stats">
+                        <div>
+                          <div class="mh-shift-stat-label">Volume</div>
+                          <div class="mh-shift-value" id="mhShiftAMQty">0.0 L</div>
+                        </div>
+                        <div>
+                          <div class="mh-shift-stat-label">Members (Entries)</div>
+                          <div class="mh-shift-value" id="mhShiftAMMembers">0 (0)</div>
+                        </div>
+                        <div>
+                          <div class="mh-shift-stat-label">Amount</div>
+                          <div class="mh-shift-value" id="mhShiftAMAmt">₹0.00</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mh-shift-card" id="mhShiftCardPM">
+                      <div class="mh-shift-head">
+                        <span class="mh-shift-name"><i class="fa-solid fa-moon" style="color:#9C6F17;"></i> Evening Shift (PM)</span>
+                        <span class="mh-badge mh-badge-neutral" id="mhShiftPMQuality">No readings</span>
+                      </div>
+                      <div class="mh-shift-stats">
+                        <div>
+                          <div class="mh-shift-stat-label">Volume</div>
+                          <div class="mh-shift-value" id="mhShiftPMQty">0.0 L</div>
+                        </div>
+                        <div>
+                          <div class="mh-shift-stat-label">Members (Entries)</div>
+                          <div class="mh-shift-value" id="mhShiftPMMembers">0 (0)</div>
+                        </div>
+                        <div>
+                          <div class="mh-shift-stat-label">Amount</div>
+                          <div class="mh-shift-value" id="mhShiftPMAmt">₹0.00</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Recent Collection Entries -->
+              <div class="mh-panel">
+                <div class="mh-panel-head">
+                  <div>
+                    <h2 class="mh-panel-title">Recent Milk Collections</h2>
+                    <p class="mh-panel-sub">Latest verified entries across shifts</p>
+                  </div>
+                  <button type="button" class="mh-btn" style="height:34px; font-size:12.5px;" onclick="showSection('dailyRegisterSection'); if (typeof loadDailyRegister === 'function') loadDailyRegister();">
+                    <i class="fa-solid fa-book-open"></i> Daily Register
+                  </button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Date / Shift</th>
+                        <th style="text-align:right;">Qty</th>
+                        <th style="text-align:right;">FAT</th>
+                        <th style="text-align:right;">SNF</th>
+                        <th style="text-align:right;">Amount</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="mhRecentEntriesBody">
+                      <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--mh-muted);">Loading recent entries...</td></tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -4193,7 +4401,7 @@
       const timeOpts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
       const hour = now.getHours();
       let shift = "Morning Shift";
-      if (hour >= 15) shift = "Evening Shift";
+      if (hour >= 13) shift = "Evening Shift";
       const hdDate = document.getElementById("homeDate");
       const hdDay = document.getElementById("homeDay");
       const hdTime = document.getElementById("homeTime");
@@ -4280,6 +4488,7 @@
   </script>
 
   <script src="script.js"></script>
+  <script src="ui-shell.js"></script>
 
 </body>
 

@@ -4,103 +4,166 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Milk Hub ERP — Login</title>
-  <meta name="description" content="Milk Hub ERP - Professional Milk Collection Center Management System" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>Sign In — Milk Hub ERP</title>
+  <meta name="description" content="Milk Hub ERP — Commercial Dairy &amp; Milk Collection Centre Management System" />
+  <meta name="theme-color" content="#174A3A" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="style.css" />
-  <style>
-    .page { align-items: center; min-height: 100vh; }
-    .login-card { width: 100%; max-width: 400px; border-radius: 16px; box-shadow: 0 16px 48px rgba(31,78,170,0.18); overflow: hidden; border: 1px solid var(--border); }
-    .login-panel { background: var(--gradient); padding: 36px 28px 28px; text-align: center; }
-    .login-panel-icon { font-size: 3rem; color: var(--accent); margin-bottom: 12px; display: block; text-shadow: 0 0 20px rgba(255,193,7,0.5); }
-    .login-panel-title { font-size: 1.7rem; font-weight: 700; color: #fff; letter-spacing: 0.3px; margin: 0; }
-    .login-panel-subtitle { font-size: 0.78rem; color: rgba(255,255,255,0.75); margin-top: 6px; letter-spacing: 0.5px; text-transform: uppercase; }
-    .login-body { background: #fff; padding: 32px; }
-    .login-title { font-size: 0.82rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
-    .login-title::before, .login-title::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
-    .login-input-group { position: relative; margin-bottom: 14px; }
-    .login-input-group i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; pointer-events: none; }
-    .login-input-group input { padding-left: 40px; max-width: 100%; width: 100%; height: 46px; border-radius: 10px; }
-    .login-btn { width: 100%; height: 46px; font-size: 0.95rem; margin-top: 6px; border-radius: 10px; letter-spacing: 0.3px; }
-    .login-error { display: none; background: #fff0f0; border: 1px solid #fca5a5; color: #dc2626; border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; margin-bottom: 14px; }
-    .helper-text-center a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 8px; }
-    @media (prefers-color-scheme: dark) {
-      .login-body { background: #111827; color: #f3f4f6; }
-      .login-title { color: #9ca3af; }
-      .login-input-group input { background: #1f2937; color: #f9fafb; border-color: #374151; }
-      .login-error { background: #450a0a; border-color: #991b1b; color: #fecaca; }
-    }
-  </style>
+  <link rel="stylesheet" href="theme.css" />
 </head>
 
-<body>
-  <div class="page">
-    <div class="login-card">
+<body class="mh-auth-body">
+  <div class="mh-auth-shell">
 
-      <!-- Header -->
-      <div class="login-panel">
-        <span class="login-panel-icon"><i class="fa-solid fa-droplet"></i></span>
-        <h1 class="login-panel-title">Milk Hub ERP</h1>
-        <p class="login-panel-subtitle">Milk Collection Centre Management</p>
+    <!-- Left Editorial Dairy Visual -->
+    <aside class="mh-auth-visual" aria-label="Milk Hub branding">
+      <img src="assets/auth_dairy_hero.jpg" alt="Healthy dairy cow in sunlit green pasture" class="mh-auth-visual-img" />
+      <div class="mh-auth-visual-scrim" aria-hidden="true"></div>
+
+      <div class="mh-auth-visual-top">
+        <div class="mh-auth-logo">
+          <span class="mh-auth-logo-mark"><i class="fa-solid fa-droplet"></i></span>
+          <span class="mh-auth-logo-text">Milk Hub ERP</span>
+        </div>
       </div>
 
-      <!-- Login Body -->
-      <div class="login-body">
-        <div class="login-title">Sign In</div>
+      <div class="mh-auth-visual-bottom">
+        <h2 class="mh-auth-hero-title">Reliable dairy collection, quality testing &amp; member payouts.</h2>
+        <p class="mh-auth-hero-copy">
+          Built for collection centre operators and farmer members to track daily shifts, FAT/SNF quality, feed deductions and settlements in one place.
+        </p>
+        <div class="mh-auth-trust-row">
+          <span><i class="fa-solid fa-circle-check"></i> AMCU Ready</span>
+          <span><i class="fa-solid fa-shield-halved"></i> Role-Based Access</span>
+          <span><i class="fa-solid fa-file-invoice"></i> Digital Passbook</span>
+        </div>
+      </div>
+    </aside>
 
-        <div id="loginError" class="login-error">
-          <i class="fa-solid fa-circle-exclamation"></i> <span id="loginErrorMsg">Invalid credentials</span>
+    <!-- Right Sign-In Form -->
+    <main class="mh-auth-form-pane">
+      <div class="mh-auth-form-box">
+        <h1 class="mh-auth-heading">Welcome back</h1>
+        <p class="mh-auth-sub">Sign in with your phone number or email to continue.</p>
+
+        <div id="loginError" class="mh-auth-error" role="alert" aria-live="assertive">
+          <i class="fa-solid fa-circle-exclamation" style="margin-top:2px;"></i>
+          <span id="loginErrorMsg">Invalid credentials</span>
         </div>
 
-        <form id="loginForm" onsubmit="event.preventDefault(); unifiedLogin();">
-          <div class="login-input-group">
-            <i class="fa-solid fa-mobile-screen-button"></i>
-            <input id="login_credential" placeholder="Phone / Email" type="text" autocomplete="username"
-              oninput="document.getElementById('loginError').style.display='none';"
-              onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('login_pass').focus(); }" />
+        <form id="loginForm" novalidate onsubmit="event.preventDefault(); unifiedLogin();">
+          <div class="mh-field-group">
+            <label for="login_credential" class="mh-field-label">Phone number or Email</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-user mh-input-icon" aria-hidden="true"></i>
+              <input id="login_credential" class="no-right-icon" type="text" placeholder="e.g. 9876543210 or name@centre.com"
+                autocomplete="username" required
+                oninput="clearLoginError();"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('login_pass').focus(); }" />
+            </div>
           </div>
 
-          <div class="login-input-group">
-            <i class="fa-solid fa-lock"></i>
-            <input id="login_pass" type="password" placeholder="Password" autocomplete="current-password"
-              oninput="document.getElementById('loginError').style.display='none';" />
+          <div class="mh-field-group">
+            <label for="login_pass" class="mh-field-label">Password</label>
+            <div class="mh-input-wrap">
+              <i class="fa-solid fa-lock mh-input-icon" aria-hidden="true"></i>
+              <input id="login_pass" type="password" placeholder="Enter your password"
+                autocomplete="current-password" required
+                oninput="clearLoginError();" />
+              <button type="button" class="mh-pwd-toggle" onclick="toggleAuthPwd('login_pass', this)"
+                aria-label="Show password" title="Show or hide password">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
           </div>
 
-          <button id="loginBtn" type="submit" class="login-btn">
-            <i class="fa-solid fa-right-to-bracket"></i> Login
+          <div class="mh-auth-meta-row">
+            <label class="mh-remember-label">
+              <input type="checkbox" id="rememberCredential" style="width:16px;height:16px;accent-color:#174A3A;" />
+              Remember phone / email
+            </label>
+          </div>
+
+          <button id="loginBtn" type="submit" class="mh-auth-submit">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Sign In</span>
           </button>
         </form>
 
-        <p class="helper helper-text-center">
-          New Author? <a href="author_signup.html"><i class="fa-solid fa-user-plus"></i> Sign up</a>
+        <p class="mh-auth-footer">
+          New collection centre admin? <a href="author_signup.html">Create an account</a>
+        </p>
+        <p class="mh-auth-footer" style="margin-top:8px; font-size:0.76rem; color:#64748b;">
+          <a href="/terms">Terms</a> &middot;
+          <a href="/privacy">Privacy</a> &middot;
+          <a href="/cookies">Cookies</a> &middot;
+          <a href="/data-protection">Data Protection</a> &middot;
+          <a href="/refund-policy">Refunds</a> &middot;
+          <a href="/disclaimer">Disclaimer</a> &middot;
+          <a href="/grievance">Grievance</a> &middot;
+          <a href="/dpa">DPA</a>
         </p>
       </div>
+    </main>
 
-    </div>
   </div>
 
   <script src="script.js"></script>
   <script>
-    function unifiedLogin() {
-      const credential = document.getElementById("login_credential").value.trim();
-      const password   = document.getElementById("login_pass").value;
-      const errBox     = document.getElementById("loginError");
-      const errMsg     = document.getElementById("loginErrorMsg");
-      const btn        = document.getElementById("loginBtn");
+    (function () {
+      try {
+        const saved = localStorage.getItem("mh_last_credential");
+        if (saved) {
+          document.getElementById("login_credential").value = saved;
+          document.getElementById("rememberCredential").checked = true;
+        }
+      } catch (_) {}
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+    })();
 
-      errBox.style.display = "none";
+    function clearLoginError() {
+      const box = document.getElementById("loginError");
+      if (box) box.classList.remove("show");
+    }
+
+    function toggleAuthPwd(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      btn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+      btn.innerHTML = isHidden ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+    }
+
+    let loginInFlight = false;
+    function unifiedLogin() {
+      if (loginInFlight) return;
+      const credential = document.getElementById("login_credential").value.trim();
+      const password = document.getElementById("login_pass").value;
+      const errBox = document.getElementById("loginError");
+      const errMsg = document.getElementById("loginErrorMsg");
+      const btn = document.getElementById("loginBtn");
+      const remember = document.getElementById("rememberCredential").checked;
+
+      errBox.classList.remove("show");
 
       if (!credential || !password) {
-        errMsg.innerText = "Please enter your phone/email and password.";
-        errBox.style.display = "block";
+        errMsg.textContent = "Please enter your phone/email and password.";
+        errBox.classList.add("show");
         return;
       }
 
+      loginInFlight = true;
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Signing in...</span>';
 
       fetch(`${API}/login`, {
         method: "POST",
@@ -108,37 +171,41 @@
         credentials: "include",
         body: JSON.stringify({ credential, password })
       })
-        .then(res => res.json().catch(() => ({
+        .then((res) => res.json().catch(() => ({
           success: false,
           message: res.status === 429 ? "Too many attempts. Try again later." : "Login failed. Please try again."
         })))
-        .then(data => {
+        .then((data) => {
           if (data.success) {
             localStorage.clear();
             sessionStorage.clear();
+            try {
+              if (remember) localStorage.setItem("mh_last_credential", credential);
+            } catch (_) {}
             if (data.role === "user") {
-              localStorage.setItem("user_id",    data.user_id);
-              localStorage.setItem("user_name",  data.user_name || "");
-              localStorage.setItem("author_id",  data.author_id || "");
+              localStorage.setItem("user_id", data.user_id);
+              localStorage.setItem("user_name", data.user_name || "");
+              localStorage.setItem("author_id", data.author_id || "");
               window.location.href = "user.html";
             } else {
-              localStorage.setItem("author_id",   data.author_id);
+              localStorage.setItem("author_id", data.author_id);
               localStorage.setItem("author_name", data.author_name || "");
               window.location.href = "author.html";
             }
           } else {
-            errMsg.innerText = data.message || data.error || "Invalid credentials";
-            errBox.style.display = "block";
+            errMsg.textContent = data.message || data.error || "Invalid credentials";
+            errBox.classList.add("show");
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
+            btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>';
+            loginInFlight = false;
           }
         })
-        .catch((err) => {
-          console.error("Login fetch error:", err);
-          errMsg.innerText = `Cannot connect to server (${API}). Is backend running?`;
-          errBox.style.display = "block";
+        .catch(() => {
+          errMsg.textContent = `Cannot connect to server (${API}). Please ensure the backend is running.`;
+          errBox.classList.add("show");
           btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
+          btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>';
+          loginInFlight = false;
         });
     }
   </script>

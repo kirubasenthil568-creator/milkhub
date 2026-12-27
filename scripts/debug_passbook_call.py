@@ -1,0 +1,48 @@
+import os, sys
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, 'backend')
+import app
+
+serializer = app.app.session_interface.get_signing_serializer(app.app)
+cookie_val = serializer.dumps({'author_id': '8371834D', 'author_name': 'kiruba', 'role': 'admin'})
+base_url = "http://127.0.0.1:5000"
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    context = browser.new_context(viewport={"width": 1400, "height": 1050})
+    context.add_cookies([{'name': 'session', 'value': cookie_val, 'domain': '127.0.0.1', 'path': '/'}])
+    page = context.new_page()
+
+    page.on("console", lambda m: print(f"[CONSOLE] {m.text}"))
+    page.on("response", lambda r: print(f"[RESP {r.status}] {r.url[:90]}") if "passbook" in r.url else None)
+
+    page.goto(f"{base_url}/index.html")
+    page.evaluate("""() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        localStorage.setItem("author_id", "8371834D");
+        localStorage.setItem("author_name", "kiruba");
+        localStorage.setItem("milk_center_name", "Kiruba Dairy Collection Center");
+        localStorage.setItem("role", "admin");
+    }""")
+
+    page.goto(f"{base_url}/author.html")
+    page.wait_for_timeout(1000)
+
+    page.evaluate("showSection('authorPassbookSection'); initAuthorPassbook(); switchPortalTab('ledger');")
+    page.wait_for_timeout(1000)
+
+    page.fill("#authorPassbookFromDate", "2026-10-13")
+    page.fill("#authorPassbookToDate", "2026-10-27")
+    
+    page.wait_for_selector("#authorPassbookSupplierSelect option[value='1001']", state="attached")
+    page.select_option("#authorPassbookSupplierSelect", "1001")
+    page.evaluate("onPassbookMemberChange()")
+    page.wait_for_timeout(3000)
+
+    # Let's inspect what is in the DOM
+    sel_val = page.evaluate("document.getElementById('authorPassbookSupplierSelect').value")
+    pbar_display = page.evaluate("document.getElementById('payoutSettlementBarOption').style.display")
+    print("Selected member:", sel_val, "pBar display:", pbar_display)
+
+    browser.close()

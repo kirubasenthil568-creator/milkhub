@@ -1,4 +1,10 @@
-const API = "http://127.0.0.1:5000";
+const _isFile = window.location.protocol === "file:" || !window.location.hostname;
+const _isLocal = _isFile || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+const API = window.MILK_HUB_API_URL
+  ? window.MILK_HUB_API_URL
+  : (_isLocal
+      ? (window.location.port === "5000" ? window.location.origin : "http://127.0.0.1:5000")
+      : window.location.origin);
 
 // Disable right-click context menu
 document.addEventListener("contextmenu", (e) => {
@@ -330,7 +336,7 @@ function loadAuthorUsers() {
           <tr>
             <td>${safeText(u.user_id)}</td>
             <td>
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=${encodeURIComponent(u.user_id)}" style="width:40px; height:40px; border-radius: 4px; vertical-align: middle; border: 1px solid var(--border);" alt="QR" />
+              <span style="display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:4px; vertical-align:middle; border:1px dashed var(--border); font-family:monospace; font-size:0.65rem; font-weight:700; color:#1e40af;" title="Member ID">${safeText(u.user_id)}</span>
             </td>
             <td>${safeText(u.login_id)}</td>
             <td>${safeText(u.user_name)}</td>
@@ -2144,45 +2150,66 @@ function exportAccountingData(format) {
 ============================================================ */
 function printQrCard(userId, userName) {
   const centerName = localStorage.getItem("milk_center_name") || "Milk Centre";
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(userId)}`;
   const win = window.open("", "Print Card", "width=400,height=500");
-  win.document.write(`
-    <html>
-    <head>
-      <title>Farmer QR ID Card</title>
-      <style>
-        body { font-family: 'Poppins', sans-serif; text-align: center; padding: 20px; background: #f4f6f9; }
-        .card { background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 2px solid #3b82f6; padding: 20px; display: inline-block; width: 280px; }
-        .header { font-size: 1.1rem; font-weight: bold; color: #1e3a8a; margin-bottom: 5px; }
-        .subheader { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }
-        .qr-img { border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; margin-bottom: 15px; background: white; }
-        .name { font-size: 1.2rem; font-weight: bold; color: #1e293b; margin-top: 5px; }
-        .id { font-size: 0.9rem; color: #2563eb; font-weight: 600; margin-top: 2px; }
-        .footer { font-size: 0.65rem; color: #94a3b8; margin-top: 20px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
-        @media print {
-          body { background: white; padding: 0; }
-          .card { box-shadow: none; border: 1px solid #ccc; }
-        }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <div class="header">${centerName}</div>
-        <div class="subheader">Farmer Identity Card</div>
-        <img class="qr-img" src="${qrUrl}" alt="QR Code" width="150" height="150" />
-        <div class="name">${userName}</div>
-        <div class="id">Farmer ID: ${userId}</div>
-        <div class="footer">Scan at collection counter to auto-load profile.</div>
-      </div>
-      <script>
-        window.onload = function() {
-          window.print();
-        }
-      <\/script>
-    </body>
-    </html>
-  `);
-  win.document.close();
+  if (!win) return;
+
+  const doc = win.document;
+  doc.open();
+  doc.write("<!DOCTYPE html><html><head><title>Farmer ID Card</title></head><body></body></html>");
+  doc.close();
+
+  const style = doc.createElement("style");
+  style.textContent = [
+    "body { font-family: 'Poppins', sans-serif; text-align: center; padding: 20px; background: #f4f6f9; }",
+    ".card { background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 2px solid #3b82f6; padding: 20px; display: inline-block; width: 280px; }",
+    ".header { font-size: 1.1rem; font-weight: bold; color: #1e3a8a; margin-bottom: 5px; }",
+    ".subheader { font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }",
+    ".qr-box { border: 1px dashed #94a3b8; padding: 18px 10px; border-radius: 8px; margin: 0 auto 15px auto; width: 150px; background: #f8fafc; font-family: monospace; font-size: 1rem; font-weight: 700; color: #0f172a; }",
+    ".name { font-size: 1.2rem; font-weight: bold; color: #1e293b; margin-top: 5px; }",
+    ".id { font-size: 0.9rem; color: #2563eb; font-weight: 600; margin-top: 2px; }",
+    ".footer { font-size: 0.65rem; color: #94a3b8; margin-top: 20px; border-top: 1px solid #f1f5f9; padding-top: 10px; }",
+    "@media print { body { background: white; padding: 0; } .card { box-shadow: none; border: 1px solid #ccc; } }"
+  ].join("\n");
+  doc.head.appendChild(style);
+
+  const card = doc.createElement("div");
+  card.className = "card";
+
+  const header = doc.createElement("div");
+  header.className = "header";
+  header.textContent = String(centerName || "Milk Centre");
+
+  const subheader = doc.createElement("div");
+  subheader.className = "subheader";
+  subheader.textContent = "Farmer Identity Card";
+
+  // Local identifier badge (avoids leaking farmer ID to third-party QR APIs)
+  const qrBox = doc.createElement("div");
+  qrBox.className = "qr-box";
+  qrBox.textContent = String(userId || "");
+
+  const nameEl = doc.createElement("div");
+  nameEl.className = "name";
+  nameEl.textContent = String(userName || "");
+
+  const idEl = doc.createElement("div");
+  idEl.className = "id";
+  idEl.textContent = "Farmer ID: " + String(userId || "");
+
+  const footer = doc.createElement("div");
+  footer.className = "footer";
+  footer.textContent = "Present at collection counter to load profile.";
+
+  card.appendChild(header);
+  card.appendChild(subheader);
+  card.appendChild(qrBox);
+  card.appendChild(nameEl);
+  card.appendChild(idEl);
+  card.appendChild(footer);
+  doc.body.appendChild(card);
+
+  win.focus();
+  win.print();
 }
 
 /* ============================================================
